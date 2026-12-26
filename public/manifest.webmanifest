@@ -1,5 +1,5 @@
 {
-  "name": "SSRL Invoice Studio",
+  "name": "SSRL",
   "short_name": "SSRL",
   "description": "Focused single-operator transport invoicing tool that works offline.",
   "start_url": "./",
