@@ -86,15 +86,21 @@ export interface AiOriginalSnapshot {
 
 export interface CompanySettings {
   companyName: string;
+  subtitle: string;
   address: string;
+  serviceLine: string;
   phone: string;
 }
 
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   companyName: 'SRI SHIVASHAKTHI ROADLINES',
-  address: 'Yeshwanthpur, Bengaluru',
+  subtitle: 'TRANSPORT CONTRACTORS & COMMISSION AGENTS',
+  address: 'Site No. B/5, 1st Floor, D.D.U.T.T.L., Industrial Suburb, Yeshwanthpur, BANGALORE - 560 022.',
+  serviceLine: 'Regular Service: Vellore, Ranipet, Arani, Kanchipuram, Chennai & Pondi.',
   phone: '9448464829',
 };
+
+export const FIXED_FROM_LOCATION = 'BANGALORE';
 
 export interface InvoiceDraft {
   id: string;
@@ -107,7 +113,35 @@ export interface InvoiceDraft {
   invoiceNumber: string;
   /** Stored internally as ISO YYYY-MM-DD */
   invoiceDate: string;
-  customerName: string;
+  /** Trip details */
+  toLocation?: string;
+  customerName: string; // Party Name
+  /** Owner and driver details */
+  ownerName?: string;
+  ownerNumber?: string;
+  driverName?: string;
+  driverNumber?: string;
+  totalWeight?: string;
+  weightPerTon?: string;
+  /** Amounts & deductions */
+  totalHireInput?: string;
+  totalHire: number;
+  advanceEnabled?: boolean;
+  advanceInput?: string;
+  advance: number;
+  balance: number;
+  commissionInput?: string;
+  commission: number;
+  mamulEnabled?: boolean;
+  mamulNote?: string;
+  mamulAmountInput?: string;
+  mamulAmount: number;
+  haltingEnabled?: boolean;
+  haltingDescription?: string;
+  haltingAmountInput?: string;
+  haltingAmount: number;
+  officeAdvanceInput?: string;
+  officeAdvance: number;
   /** Optional aliases mapped from flat AI schemas if provided */
   consignor?: string;
   consignee?: string;
@@ -199,7 +233,32 @@ export function createEmptyDraft(source: DraftSource = 'manual'): InvoiceDraft {
     sourceOrigin: source === 'upload' ? 'upload' : 'manual',
     invoiceNumber: `SSRL0000${dd}${mm}${yy}`,
     invoiceDate: today,
+    toLocation: '',
     customerName: '',
+    ownerName: '',
+    ownerNumber: '',
+    driverName: '',
+    driverNumber: '',
+    totalWeight: '',
+    weightPerTon: '',
+    totalHireInput: '',
+    totalHire: 0,
+    advanceEnabled: false,
+    advanceInput: '',
+    advance: 0,
+    balance: 0,
+    commissionInput: '',
+    commission: 0,
+    mamulEnabled: false,
+    mamulNote: '',
+    mamulAmountInput: '',
+    mamulAmount: 0,
+    haltingEnabled: false,
+    haltingDescription: '',
+    haltingAmountInput: '',
+    haltingAmount: 0,
+    officeAdvanceInput: '',
+    officeAdvance: 0,
     showTripColumn: false,
     addGst: false,
     gst: {
@@ -224,7 +283,14 @@ export function createEmptyDraft(source: DraftSource = 'manual'): InvoiceDraft {
 
 export function hasDraftContent(draft: InvoiceDraft | null): boolean {
   if (!draft) return false;
-  if (draft.invoiceNumber.trim() || draft.customerName.trim()) return true;
+  if (
+    draft.customerName.trim() ||
+    (draft.toLocation || '').trim() ||
+    (draft.ownerName || '').trim() ||
+    (draft.driverName || '').trim() ||
+    (draft.totalHireInput || '').trim()
+  )
+    return true;
   if (draft.sourceImageDataUrl) return true;
   if (draft.otherCharges.some((c) => c.label.trim() || c.amount > 0)) return true;
   return draft.vehicles.some(

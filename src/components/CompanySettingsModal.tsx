@@ -15,13 +15,17 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   onClose,
 }) => {
   const [companyName, setCompanyName] = useState(settings.companyName);
+  const [subtitle, setSubtitle] = useState(settings.subtitle);
   const [address, setAddress] = useState(settings.address);
+  const [serviceLine, setServiceLine] = useState(settings.serviceLine);
   const [phone, setPhone] = useState(settings.phone);
 
   useEffect(() => {
     if (open) {
       setCompanyName(settings.companyName);
+      setSubtitle(settings.subtitle);
       setAddress(settings.address);
+      setServiceLine(settings.serviceLine);
       setPhone(settings.phone);
     }
   }, [open, settings]);
@@ -41,7 +45,9 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
     e.preventDefault();
     onSave({
       companyName: companyName.trim() || DEFAULT_COMPANY_SETTINGS.companyName,
+      subtitle: subtitle.trim() || DEFAULT_COMPANY_SETTINGS.subtitle,
       address: address.trim() || DEFAULT_COMPANY_SETTINGS.address,
+      serviceLine: serviceLine.trim() || DEFAULT_COMPANY_SETTINGS.serviceLine,
       phone: phone.trim() || DEFAULT_COMPANY_SETTINGS.phone,
     });
     onClose();
@@ -59,7 +65,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
         aria-modal="true"
         aria-labelledby="settings-title"
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-t-lg md:rounded-lg border-t md:border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-xl shadow-xl flex flex-col gap-gutter-md"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-lg md:rounded-lg border-t md:border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-xl shadow-xl flex flex-col gap-gutter-md"
       >
         <div className="w-10 h-1 rounded-full bg-light-outline-variant dark:bg-dark-outline-variant mx-auto mb-gutter-xs md:hidden" />
         <header className="flex items-center justify-between">
@@ -74,7 +80,9 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             type="button"
             onClick={() => {
               setCompanyName(DEFAULT_COMPANY_SETTINGS.companyName);
+              setSubtitle(DEFAULT_COMPANY_SETTINGS.subtitle);
               setAddress(DEFAULT_COMPANY_SETTINGS.address);
+              setServiceLine(DEFAULT_COMPANY_SETTINGS.serviceLine);
               setPhone(DEFAULT_COMPANY_SETTINGS.phone);
             }}
             className="font-label text-label-md text-light-on-primary-container dark:text-primary hover:underline"
@@ -97,19 +105,43 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
 
         <label className="flex flex-col gap-gutter-xs">
           <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-            Address
+            Subtitle
           </span>
           <input
             type="text"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            className="min-h-[44px] w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-body text-body-md px-gutter-md focus:border-primary focus:ring-1 focus:ring-primary"
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            className="min-h-[44px] w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-body text-body-sm px-gutter-md focus:border-primary focus:ring-1 focus:ring-primary"
           />
         </label>
 
         <label className="flex flex-col gap-gutter-xs">
           <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-            Phone
+            Address
+          </span>
+          <textarea
+            rows={2}
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-body text-body-sm p-gutter-md focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </label>
+
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+            Service line
+          </span>
+          <input
+            type="text"
+            value={serviceLine}
+            onChange={(e) => setServiceLine(e.target.value)}
+            className="min-h-[44px] w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-body text-body-sm px-gutter-md focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </label>
+
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+            Mobile
           </span>
           <input
             type="text"

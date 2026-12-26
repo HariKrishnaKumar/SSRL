@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
+import { InvoiceSheet } from '../components/InvoiceSheet';
 import { CompanySettings, InvoiceDraft } from '../types/invoice';
 import {
-  formatINR,
   formatInvoicePlainText,
-  formatIsoToDisplay,
   getExportFilename,
-  round2,
 } from '../utils/format';
 import {
   GeneratedInvoicePng,
@@ -45,8 +43,6 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
   } | null>(null);
 
   const activeFilename = getExportFilename(draft, format);
-  const halfPct = round2(draft.gst.taxPercent / 2);
-  const halfAmt = round2(draft.taxAmount / 2);
 
   const handleGenerate = async () => {
     setStatusMessage(null);
@@ -469,156 +465,11 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
       </main>
 
       {/* Print-only A4 Invoice sheet for browser print-to-PDF */}
-      <article className="hidden print:flex relative overflow-hidden flex-col gap-gutter-lg bg-light-surface text-[#000000] p-2 w-full min-h-[250mm]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0"
-        >
-          <img
-            src="./icons/god_watermark.png"
-            alt=""
-            className="w-[60%] max-w-[60%] h-auto object-contain opacity-10"
-          />
-        </div>
-
-        <div className="relative z-10 flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
-          <div className="flex items-center gap-gutter-md min-w-0">
-            <img
-              src="./icons/ssrl_logo.webp"
-              alt="SSRL Logo"
-              className="h-12 w-auto object-contain shrink-0"
-            />
-            <div className="flex flex-col gap-gutter-xs min-w-0">
-              <h2 className="font-title text-title-md text-[#000000] whitespace-nowrap">
-                {companySettings.companyName}
-              </h2>
-              <p className="font-body text-body-sm text-[#000000] whitespace-nowrap">
-                {companySettings.address} · {companySettings.phone}
-              </p>
-            </div>
-          </div>
-          <div className="text-right flex flex-col gap-gutter-xs shrink-0">
-            <span className="font-label text-label-sm text-[#000000] font-bold tracking-wider">
-              INVOICE FOR TRIP STATEMENT
-            </span>
-            <span className="font-title text-title-md text-[#000000] tabular-nums">
-              {draft.invoiceNumber || '-'}
-            </span>
-            <span className="font-body text-body-sm text-[#000000] tabular-nums">
-              {formatIsoToDisplay(draft.invoiceDate)}
-            </span>
-          </div>
-        </div>
-        <div className="relative z-10 rounded border border-light-outline-variant bg-transparent p-gutter-md">
-          <span className="font-label text-label-sm text-[#000000] block">
-            Billed to
-          </span>
-          <span className="font-title text-title-md text-[#000000]">{draft.customerName || '-'}</span>
-        </div>
-        {draft.vehicles.map((veh) => {
-          const vehSub = round2(veh.rows.reduce((s, r) => s + r.amount, 0));
-          return (
-            <div key={veh.id} className="relative z-10 flex flex-col gap-gutter-sm">
-              <span className="font-label text-label-md font-semibold text-[#000000]">
-                Vehicle: {veh.vehicleNumber || '-'}
-              </span>
-              <div className="w-full overflow-visible rounded border border-light-outline-variant bg-transparent">
-                <table className="w-full border-collapse text-left bg-transparent">
-                  <thead className="bg-transparent border-b border-light-outline-variant">
-                    <tr>
-                      <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-[#000000]">S.No</th>
-                      <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-[#000000]">Date</th>
-                      <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-[#000000]">Particulars</th>
-                      {draft.showTripColumn && (
-                        <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-[#000000] text-right">
-                          Trips
-                        </th>
-                      )}
-                      <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-[#000000] text-right">
-                        Rate
-                      </th>
-                      <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-[#000000] text-right">
-                        Amount
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-light-outline-variant bg-transparent">
-                    {veh.rows.map((row, ri) => (
-                      <tr key={row.id} className="bg-transparent">
-                        <td className="py-gutter-sm px-gutter-md font-body text-body-sm text-[#000000] tabular-nums">
-                          {ri + 1}
-                        </td>
-                        <td className="py-gutter-sm px-gutter-md font-body text-body-sm text-[#000000] tabular-nums">
-                          {row.dateDisplay}
-                        </td>
-                        <td className="py-gutter-sm px-gutter-md font-body text-body-sm text-[#000000]">
-                          {row.particulars || '-'}
-                        </td>
-                        {draft.showTripColumn && (
-                          <td className="py-gutter-sm px-gutter-md font-body text-body-sm text-[#000000] text-right tabular-nums">
-                            {row.trips}
-                          </td>
-                        )}
-                        <td className="py-gutter-sm px-gutter-md font-body text-body-sm text-[#000000] text-right tabular-nums">
-                          {formatINR(row.rate)}
-                        </td>
-                        <td className="py-gutter-sm px-gutter-md font-body text-body-sm text-[#000000] text-right tabular-nums">
-                          {formatINR(row.amount)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="bg-transparent border-t border-light-outline-variant">
-                    <tr>
-                      <td
-                        colSpan={draft.showTripColumn ? 5 : 4}
-                        className="py-gutter-sm px-gutter-md font-label text-label-md text-[#000000] text-right"
-                      >
-                        Vehicle subtotal ({veh.vehicleNumber || '-'})
-                      </td>
-                      <td className="py-gutter-sm px-gutter-md font-label text-label-md text-[#000000] text-right tabular-nums">
-                        {formatINR(vehSub)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
-          );
-        })}
-        <div className="relative z-10 pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-sm font-body text-body-sm text-[#000000]">
-          <div className="flex justify-between">
-            <span>Total trips</span>
-            <span className="tabular-nums font-medium">{draft.totalTrips}</span>
-          </div>
-          {draft.otherCharges.map((ch) =>
-            ch.label.trim() || ch.amount > 0 ? (
-              <div key={ch.id} className="flex justify-between">
-                <span>{ch.label || 'Other charge'}</span>
-                <span className="tabular-nums font-medium">{formatINR(ch.amount)}</span>
-              </div>
-            ) : null
-          )}
-          {draft.addGst && (
-            <>
-              <div className="flex justify-between">
-                <span>CGST ({halfPct}%)</span>
-                <span className="tabular-nums font-medium">{formatINR(halfAmt)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>SGST ({halfPct}%)</span>
-                <span className="tabular-nums font-medium">{formatINR(halfAmt)}</span>
-              </div>
-            </>
-          )}
-          <div className="pt-gutter-sm border-t border-light-outline-variant flex justify-between">
-            <span className="font-title text-title-md text-[#000000]">Total</span>
-            <span className="font-headline text-headline-md text-[#000000] tabular-nums">
-              {formatINR(draft.total)}
-            </span>
-          </div>
-        </div>
-      </article>
+      <InvoiceSheet
+        draft={draft}
+        companySettings={companySettings}
+        className="hidden print:flex"
+      />
     </div>
   );
 };

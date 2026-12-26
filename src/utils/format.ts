@@ -141,7 +141,51 @@ export function recalculateDraft(draft: InvoiceDraft): InvoiceDraft {
   const taxPercent = Number.isFinite(parsedTax) && parsedTax >= 0 ? parsedTax : 0;
   const taxableBase = round2(subtotal + otherChargesTotal);
   const taxAmount = draft.addGst ? round2((taxableBase * taxPercent) / 100) : 0;
-  const total = round2(taxableBase + taxAmount);
+  const tripDerivedTotal = round2(taxableBase + taxAmount);
+
+  // Agreed Total Hire: uses typed Total Hire Rs. when entered, otherwise falls back to trip subtotal + charges + GST
+  const hasTypedHire = Boolean((draft.totalHireInput || '').trim());
+  const parsedHire = parseNumericInput(draft.totalHireInput || '');
+  const totalHire =
+    hasTypedHire && Number.isFinite(parsedHire) && parsedHire >= 0
+      ? round2(parsedHire)
+      : tripDerivedTotal;
+
+  // Advance reduces Balance only when toggle is ON
+  const parsedAdvance = parseNumericInput(draft.advanceInput || '');
+  const advance =
+    draft.advanceEnabled && Number.isFinite(parsedAdvance) && parsedAdvance >= 0
+      ? round2(parsedAdvance)
+      : 0;
+  const balance = round2(totalHire - advance);
+
+  const parsedCommission = parseNumericInput(draft.commissionInput || '');
+  const commission =
+    Number.isFinite(parsedCommission) && parsedCommission >= 0
+      ? round2(parsedCommission)
+      : 0;
+
+  // Mamul reduces Total only when toggle is ON
+  const parsedMamul = parseNumericInput(draft.mamulAmountInput || '');
+  const mamulAmount =
+    draft.mamulEnabled && Number.isFinite(parsedMamul) && parsedMamul >= 0
+      ? round2(parsedMamul)
+      : 0;
+
+  // Halting is included in final Total only when toggle is ON
+  const parsedHalting = parseNumericInput(draft.haltingAmountInput || '');
+  const haltingAmount =
+    draft.haltingEnabled && Number.isFinite(parsedHalting) && parsedHalting >= 0
+      ? round2(parsedHalting)
+      : 0;
+
+  const parsedOfficeAdv = parseNumericInput(draft.officeAdvanceInput || '');
+  const officeAdvance =
+    Number.isFinite(parsedOfficeAdv) && parsedOfficeAdv >= 0
+      ? round2(parsedOfficeAdv)
+      : 0;
+
+  const total = round2(balance - commission - mamulAmount + haltingAmount);
 
   const primaryVehicle = vehicles[0]?.vehicleNumber || '';
   const invoiceNumber =
@@ -162,6 +206,13 @@ export function recalculateDraft(draft: InvoiceDraft): InvoiceDraft {
     subtotal,
     otherChargesTotal,
     taxAmount,
+    totalHire,
+    advance,
+    balance,
+    commission,
+    mamulAmount,
+    haltingAmount,
+    officeAdvance,
     total,
   };
 }
@@ -307,6 +358,26 @@ export function validateDraft(draft: InvoiceDraft): ValidationIssue[] {
     }
   }
 
+  if (draft.haltingEnabled) {
+    const haltingRaw = (draft.haltingAmountInput || '').trim();
+    const haltingNum = parseNumericInput(haltingRaw);
+    if (!haltingRaw) {
+      issues.push({
+        id: 'halting-amount-empty',
+        severity: 'error',
+        field: 'haltingAmount',
+        message: 'Halting amount is required when Halting is enabled.',
+      });
+    } else if (!Number.isFinite(haltingNum) || haltingNum < 0) {
+      issues.push({
+        id: 'halting-amount-invalid',
+        severity: 'error',
+        field: 'haltingAmount',
+        message: 'Halting amount must be a valid number.',
+      });
+    }
+  }
+
   return issues;
 }
 
@@ -321,12 +392,29 @@ export function formatInvoicePlainText(
   company: CompanySettings = DEFAULT_COMPANY_SETTINGS
 ): string {
   const lines: string[] = [];
-  lines.push(`${company.companyName} — INVOICE FOR TRIP STATEMENT`);
-  lines.push(`${company.address} · ${company.phone}`);
+  lines.push(`${company.companyName}`);
+  lines.push(company.subtitle);
+  lines.push(company.address);
+  lines.push(company.serviceLine);
+  lines.push(`Mobile: ${company.phone}`);
+  lines.push('INVOICE FOR TRIP STATEMENT');
   lines.push('----------------------------------------');
   lines.push(`Invoice No: ${draft.invoiceNumber || '-'}`);
-  lines.push(`Invoice Date: ${formatIsoToDisplay(draft.invoiceDate)}`);
-  lines.push(`Billed To: ${draft.customerName || '-'}`);
+  lines.push(`Date: ${formatIsoToDisplay(draft.invoiceDate)}`);
+  lines.push(`Vehicle / Lorry No.: ${draft.vehicles[0]?.vehicleNumber || '-'}`);
+  lines.push(`From: BANGALORE | To: ${draft.toLocation || '-'}`);
+  lines.push(`Party Name: ${draft.customerName || '-'}`);
+  if (draft.ownerName || draft.ownerNumber) {
+    lines.push(`Owner: ${draft.ownerName || '-'} (${draft.ownerNumber || '-'})`);
+  }
+  if (draft.driverName || draft.driverNumber) {
+    lines.push(`Driver: ${draft.driverName || '-'} (${draft.driverNumber || '-'})`);
+  }
+  if (draft.totalWeight || draft.weightPerTon) {
+    lines.push(
+      `Total weight: ${draft.totalWeight || '-'} | Weight/ton: ${draft.weightPerTon || '-'}`
+    );
+  }
   lines.push('');
 
   draft.vehicles.forEach((veh) => {
@@ -342,22 +430,29 @@ export function formatInvoicePlainText(
     lines.push('');
   });
 
-  lines.push(`Total trips: ${draft.totalTrips}`);
-  lines.push(`Subtotal: ${formatINR(draft.subtotal)}`);
-  draft.otherCharges.forEach((ch) => {
-    if (ch.label.trim() || ch.amount > 0) {
-      lines.push(`${ch.label || 'Other charge'}: ${formatINR(ch.amount)}`);
-    }
-  });
-  if (draft.addGst) {
-    const half = round2(draft.gst.taxPercent / 2);
-    const halfAmt = round2(draft.taxAmount / 2);
-    if (draft.gst.supplierGstin) lines.push(`Supplier GSTIN: ${draft.gst.supplierGstin}`);
-    if (draft.gst.customerGstin) lines.push(`Customer GSTIN: ${draft.gst.customerGstin}`);
-    if (draft.gst.sacHsn) lines.push(`SAC/HSN: ${draft.gst.sacHsn}`);
-    lines.push(`CGST (${half}%): ${formatINR(halfAmt)}`);
-    lines.push(`SGST (${half}%): ${formatINR(halfAmt)}`);
+  lines.push(`Total Hire: ${formatINR(draft.totalHire)}`);
+  if (draft.advanceEnabled) {
+    lines.push(`Advance: ${formatINR(draft.advance)}`);
+  }
+  lines.push(`Balance: ${formatINR(draft.balance)}`);
+  lines.push(`Commission: ${formatINR(draft.commission)}`);
+  if (draft.mamulEnabled) {
+    const label = draft.mamulNote?.trim() ? `Mamul (${draft.mamulNote.trim()})` : 'Mamul';
+    lines.push(`${label}: ${formatINR(draft.mamulAmount)}`);
+  }
+  if (draft.haltingEnabled) {
+    const hDesc = draft.haltingDescription?.trim();
+    lines.push(hDesc ? `${hDesc}: ${formatINR(draft.haltingAmount)}` : `${formatINR(draft.haltingAmount)}`);
   }
   lines.push(`Total: ${formatINR(draft.total)}`);
+  if (draft.officeAdvance > 0) {
+    lines.push(`Note — OFFICE ADVANCE: ${formatINR(draft.officeAdvance)}`);
+  }
+  lines.push('');
+  lines.push('We are Specialist in : Vegetable Express');
+  lines.push('Thanking                              For S.S.S.R.L.');
+  lines.push(
+    "N.B. Goods Carriers Owner's risk only. The Carriers and Suppliers are not responsible for any leakages, breakages and damages"
+  );
   return lines.join('\n');
 }

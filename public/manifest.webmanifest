@@ -1,6 +1,6 @@
 {
-  "name": "SSRL",
-  "short_name": "SSRL",
+  "name": "S.S.S.R.L Invoice Generator",
+  "short_name": "S.S.S.R.L",
   "description": "Focused single-operator transport invoicing tool that works offline.",
   "start_url": "./",
   "scope": "./",

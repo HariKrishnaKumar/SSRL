@@ -332,6 +332,7 @@ export const App: React.FC = () => {
       {screen === '06_verify_edit' && (
         <VerifyEditScreen
           draft={draft}
+          companySettings={companySettings}
           resolvedTheme={resolvedTheme}
           onOpenTheme={() => setThemeOpen(true)}
           onBack={() =>

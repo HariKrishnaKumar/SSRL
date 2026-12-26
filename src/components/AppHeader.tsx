@@ -6,6 +6,8 @@ interface AppHeaderProps {
   resolvedTheme: 'light' | 'dark';
   onBack?: () => void;
   onOpenTheme: () => void;
+  onZoomIn?: () => void;
+  zoomPercent?: number;
   onNavigateStep?: (step: 1 | 2 | 3 | 4) => void;
   backLabel?: string;
   /** Matches Stitch desktop/tablet container widths per screen */
@@ -24,6 +26,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   resolvedTheme,
   onBack,
   onOpenTheme,
+  onZoomIn,
+  zoomPercent,
   onNavigateStep,
   backLabel = 'Back',
   maxWidthClass = 'md:max-w-3xl lg:max-w-6xl',
@@ -34,32 +38,34 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     return (
       <header className="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant print:hidden">
         <div
-          className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-md flex items-center justify-between ${maxWidthClass}`}
+          className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-sm ${maxWidthClass}`}
         >
-          <div className="flex items-center gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm min-w-0">
             <img
               src="./icons/ssrl_logo.webp"
-              alt="SSRL"
+              alt="S.S.S.R.L"
               className="w-10 h-10 object-contain shrink-0"
             />
             <span
-              className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
+              className="font-title text-[14px] md:text-title-md leading-tight text-light-on-surface dark:text-dark-on-surface truncate"
               data-design-text-token="title-md"
             >
-              Invoice Studio
+              S.S.S.R.L Invoice Generator
             </span>
           </div>
-          <button
-            data-component-id="button-icon"
-            data-component-type="button"
-            data-component-variant="icon"
-            type="button"
-            aria-label="Theme menu"
-            onClick={onOpenTheme}
-            className="min-h-[44px] min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
-          >
-            <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
-          </button>
+          <div className="flex items-center shrink-0">
+            <button
+              data-component-id="button-icon"
+              data-component-type="button"
+              data-component-variant="icon"
+              type="button"
+              aria-label="Theme menu"
+              onClick={onOpenTheme}
+              className="min-h-[44px] min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
+            >
+              <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
+            </button>
+          </div>
         </div>
       </header>
     );
@@ -111,8 +117,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <div
         className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-sm ${maxWidthClass}`}
       >
-        <div className="flex items-center justify-between gap-y-2 md:gap-gutter-md flex-wrap md:flex-nowrap">
-          <div className="flex items-center gap-gutter-xs md:gap-gutter-sm shrink-0">
+        <div className="flex items-center justify-between gap-2 md:gap-gutter-md flex-nowrap">
+          <div className="flex items-center gap-gutter-xs md:gap-gutter-sm min-w-0">
             {onBack && (
               <button
                 data-component-id="button-icon"
@@ -121,39 +127,55 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 type="button"
                 aria-label={backLabel}
                 onClick={onBack}
-                className="min-h-[44px] min-w-[44px] -ml-2 rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
+                className="min-h-[44px] min-w-[44px] -ml-2 rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0"
               >
                 <span className="material-symbols-outlined text-[22px]">arrow_back</span>
               </button>
             )}
             <img
               src="./icons/ssrl_logo.webp"
-              alt="SSRL"
-              className="w-9 h-9 object-contain shrink-0"
+              alt="S.S.S.R.L"
+              className="w-8 h-8 md:w-9 md:h-9 object-contain shrink-0"
             />
             <span
-              className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
+              className="font-title text-[13px] md:text-title-md leading-tight text-light-on-surface dark:text-dark-on-surface truncate"
               data-design-text-token="title-md"
             >
-              Invoice Studio
+              S.S.S.R.L Invoice Generator
             </span>
           </div>
 
-          <div className="hidden md:flex items-center justify-center">
+          <div className="hidden md:flex items-center justify-center shrink-0">
             {renderStepNav('gap-gutter-sm lg:gap-gutter-md')}
           </div>
 
-          <button
-            data-component-id="button-icon"
-            data-component-type="button"
-            data-component-variant="icon"
-            type="button"
-            aria-label="Theme menu"
-            onClick={onOpenTheme}
-            className="min-h-[44px] min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0"
-          >
-            <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
-          </button>
+          <div className="flex items-center shrink-0">
+            <button
+              data-component-id="button-icon"
+              data-component-type="button"
+              data-component-variant="icon"
+              type="button"
+              aria-label="Theme menu"
+              onClick={onOpenTheme}
+              className="min-h-[44px] min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0"
+            >
+              <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
+            </button>
+            {onZoomIn && (
+              <button
+                data-component-id="button-icon"
+                data-component-type="button"
+                data-component-variant="icon"
+                type="button"
+                aria-label="Zoom in invoice preview"
+                title={zoomPercent ? `Zoom in (${zoomPercent}%)` : 'Zoom in'}
+                onClick={onZoomIn}
+                className="min-h-[44px] min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0"
+              >
+                <span className="material-symbols-outlined text-[22px]">zoom_in</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="md:hidden">

@@ -1,4 +1,9 @@
-import { CompanySettings, DEFAULT_COMPANY_SETTINGS, InvoiceDraft } from '../types/invoice';
+import {
+  CompanySettings,
+  DEFAULT_COMPANY_SETTINGS,
+  FIXED_FROM_LOCATION,
+  InvoiceDraft,
+} from '../types/invoice';
 import { formatINR, formatIsoToDisplay, getExportFilename, round2 } from './format';
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -56,18 +61,20 @@ export async function generateInvoicePng(
   company: CompanySettings = DEFAULT_COMPANY_SETTINGS
 ): Promise<GeneratedInvoicePng> {
   const width = 1240;
-  const pad = 72;
+  const pad = 64;
   const contentW = width - pad * 2;
 
-  // Estimate height dynamically
-  const rowLineHeight = 40;
   let totalRows = 0;
   draft.vehicles.forEach((v) => {
     totalRows += Math.max(1, v.rows.length);
   });
-  const extraChargesH = draft.otherCharges.length * 36;
-  const gstH = draft.addGst ? 110 : 0;
-  const height = Math.max(1100, 620 + draft.vehicles.length * 140 + totalRows * rowLineHeight + extraChargesH + gstH);
+  const extraChargesH = draft.otherCharges.length * 32;
+  const gstH = draft.addGst ? 90 : 0;
+  const haltingH = draft.haltingEnabled ? 34 : 0;
+  const height = Math.max(
+    1450,
+    1020 + draft.vehicles.length * 130 + totalRows * 46 + extraChargesH + gstH + haltingH
+  );
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -101,214 +108,232 @@ export async function generateInvoicePng(
     ctx.restore();
   }
 
-  let y = pad + 16;
+  let y = pad + 18;
 
-  // Company Header (logo left of company name, height matched to header text block)
+  // Header: logo left of company name
   let textStartX = pad;
   if (logoImg) {
-    const logoH = 88;
+    const logoH = 96;
     const logoW = logoH * (logoImg.naturalWidth / logoImg.naturalHeight);
-    ctx.drawImage(logoImg, pad, y - 28, logoW, logoH);
+    ctx.drawImage(logoImg, pad, y - 24, logoW, logoH);
     textStartX = pad + logoW + 20;
   }
 
   ctx.fillStyle = '#000000';
-  ctx.font = 'bold 30px Inter, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(company.companyName, textStartX, y);
-
-  ctx.fillStyle = '#000000';
-  ctx.font = 'bold 18px Inter, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('INVOICE FOR TRIP STATEMENT', width - pad, y - 4);
-
-  y += 34;
-  ctx.fillStyle = '#000000';
-  ctx.font = '21px Inter, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(company.address, textStartX, y);
-
-  ctx.fillStyle = '#000000';
+  ctx.font = 'bold 17px Inter, sans-serif';
+  ctx.fillText('INVOICE FOR TRIP STATEMENT', width - pad, y - 2);
   ctx.font = 'bold 26px Inter, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText(draft.invoiceNumber || '-', width - pad, y);
+  ctx.fillText(draft.invoiceNumber || '-', width - pad, y + 32);
+  ctx.font = '20px Inter, sans-serif';
+  ctx.fillText(formatIsoToDisplay(draft.invoiceDate), width - pad, y + 60);
 
-  y += 30;
-  ctx.fillStyle = '#000000';
-  ctx.font = '21px Inter, sans-serif';
+  const leftMaxW = width - pad - textStartX - 310;
   ctx.textAlign = 'left';
-  ctx.fillText(company.phone, textStartX, y);
-
-  ctx.textAlign = 'right';
-  ctx.fillText(formatIsoToDisplay(draft.invoiceDate), width - pad, y);
-
+  ctx.font = 'bold 28px Inter, sans-serif';
+  ctx.fillText(company.companyName, textStartX, y);
+  y += 26;
+  ctx.font = 'bold 16px Inter, sans-serif';
+  ctx.fillText(company.subtitle, textStartX, y);
+  y += 22;
+  ctx.font = '15px Inter, sans-serif';
+  for (const ln of wrapText(ctx, company.address, leftMaxW)) {
+    ctx.fillText(ln, textStartX, y);
+    y += 19;
+  }
+  for (const ln of wrapText(ctx, company.serviceLine, leftMaxW)) {
+    ctx.fillText(ln, textStartX, y);
+    y += 19;
+  }
+  ctx.font = '600 18px Inter, sans-serif';
+  ctx.fillText(`Mobile: ${company.phone}`, textStartX, y + 4);
   y += 28;
+
   ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(pad, y);
   ctx.lineTo(width - pad, y);
   ctx.stroke();
+  y += 28;
 
-  y += 34;
+  // Party & Owner Details box (transparent so watermark shows through)
+  const boxTop = y;
+  const colW = contentW / 3;
+  const drawCell = (col: number, rowY: number, label: string, val?: string) => {
+    const cx = pad + 20 + col * colW;
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'left';
+    ctx.font = '600 14px Inter, sans-serif';
+    ctx.fillText(label, cx, rowY);
+    ctx.font = '500 18px Inter, sans-serif';
+    ctx.fillText(val?.trim() ? val : '-', cx, rowY + 24);
+  };
 
-  // Billed to box (transparent so watermark shows through)
+  drawCell(0, boxTop + 28, 'Vehicle / Lorry No.', draft.vehicles[0]?.vehicleNumber || '-');
+  drawCell(1, boxTop + 28, 'Date', formatIsoToDisplay(draft.invoiceDate));
+  drawCell(2, boxTop + 28, 'From', FIXED_FROM_LOCATION);
+
+  drawCell(0, boxTop + 82, 'To', draft.toLocation);
+  drawCell(1, boxTop + 82, 'Party Name', draft.customerName);
+
+  // Divider inside box
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad + 16, boxTop + 124);
+  ctx.lineTo(width - pad - 16, boxTop + 124);
+  ctx.stroke();
+
+  drawCell(0, boxTop + 150, 'Owner Name', draft.ownerName);
+  drawCell(1, boxTop + 150, 'Driver Name', draft.driverName);
+  drawCell(2, boxTop + 150, 'Total Weight', draft.totalWeight);
+
+  drawCell(0, boxTop + 204, 'Owner Number', draft.ownerNumber);
+  drawCell(1, boxTop + 204, 'Driver Number', draft.driverNumber);
+  drawCell(2, boxTop + 204, 'Total Weight per Ton', draft.weightPerTon);
+
+  const boxH = 248;
   ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(pad, y, contentW, 92);
+  ctx.strokeRect(pad, boxTop, contentW, boxH);
+  y = boxTop + boxH + 28;
 
-  ctx.fillStyle = '#000000';
-  ctx.font = '600 18px Inter, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('Billed to', pad + 24, y + 32);
-
-  ctx.fillStyle = '#000000';
-  ctx.font = 'bold 28px Inter, sans-serif';
-  ctx.fillText(draft.customerName || '-', pad + 24, y + 70);
-
-  y += 126;
-
-  // Vehicle tables
+  // Trip tables (transparent)
   const showTrips = draft.showTripColumn;
   const colX = showTrips
-    ? {
-        sno: pad + 16,
-        date: pad + 88,
-        part: pad + 248,
-        trips: pad + 690,
-        rate: pad + 890,
-        amount: width - pad - 16,
-      }
-    : {
-        sno: pad + 16,
-        date: pad + 92,
-        part: pad + 260,
-        trips: 0,
-        rate: pad + 860,
-        amount: width - pad - 16,
-      };
+    ? { sno: pad + 16, date: pad + 88, part: pad + 248, trips: pad + 690, rate: pad + 890, amount: width - pad - 16 }
+    : { sno: pad + 16, date: pad + 92, part: pad + 260, trips: 0, rate: pad + 860, amount: width - pad - 16 };
 
   draft.vehicles.forEach((veh) => {
     ctx.fillStyle = '#000000';
-    ctx.font = 'bold 22px Inter, sans-serif';
+    ctx.font = 'bold 18px Inter, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`Vehicle: ${veh.vehicleNumber || '-'}`, pad, y);
-    y += 18;
+    y += 14;
 
-    // Table header (transparent so watermark shows through)
     ctx.strokeStyle = '#CBD5E1';
-    ctx.strokeRect(pad, y, contentW, 46);
-
-    ctx.fillStyle = '#000000';
-    ctx.font = '600 18px Inter, sans-serif';
+    ctx.strokeRect(pad, y, contentW, 42);
+    ctx.font = '600 16px Inter, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('S.No', colX.sno, y + 29);
-    ctx.fillText('Date', colX.date, y + 29);
-    ctx.fillText('Particulars', colX.part, y + 29);
+    ctx.fillText('S.No', colX.sno, y + 27);
+    ctx.fillText('Date', colX.date, y + 27);
+    ctx.fillText('Particulars', colX.part, y + 27);
     ctx.textAlign = 'right';
-    if (showTrips) ctx.fillText('Trips', colX.trips, y + 29);
-    ctx.fillText('Rate', colX.rate, y + 29);
-    ctx.fillText('Amount', colX.amount, y + 29);
-    y += 46;
+    if (showTrips) ctx.fillText('Trips', colX.trips, y + 27);
+    ctx.fillText('Rate', colX.rate, y + 27);
+    ctx.fillText('Amount', colX.amount, y + 27);
+    y += 42;
 
     let vehTotal = 0;
     veh.rows.forEach((row, idx) => {
       vehTotal += row.amount;
-      ctx.font = '20px Inter, sans-serif';
+      ctx.font = '18px Inter, sans-serif';
       const partMaxW = (showTrips ? colX.trips - 60 : colX.rate - 130) - colX.part;
       const lines = wrapText(ctx, row.particulars || '-', partMaxW);
-      const rowH = Math.max(46, 20 + lines.length * 26);
-
+      const rowH = Math.max(42, 18 + lines.length * 24);
       ctx.strokeStyle = '#CBD5E1';
       ctx.strokeRect(pad, y, contentW, rowH);
-
       ctx.fillStyle = '#000000';
       ctx.textAlign = 'left';
-      ctx.fillText(String(idx + 1), colX.sno, y + 30);
-      ctx.fillText(row.dateDisplay || '-', colX.date, y + 30);
-      lines.forEach((ln, li) => {
-        ctx.fillText(ln, colX.part, y + 30 + li * 26);
-      });
+      ctx.fillText(String(idx + 1), colX.sno, y + 27);
+      ctx.fillText(row.dateDisplay || '-', colX.date, y + 27);
+      lines.forEach((ln, li) => ctx.fillText(ln, colX.part, y + 27 + li * 24));
       ctx.textAlign = 'right';
-      if (showTrips) ctx.fillText(String(row.trips), colX.trips, y + 30);
-      ctx.fillText(formatINR(row.rate), colX.rate, y + 30);
-      ctx.fillText(formatINR(row.amount), colX.amount, y + 30);
+      if (showTrips) ctx.fillText(String(row.trips), colX.trips, y + 27);
+      ctx.fillText(formatINR(row.rate), colX.rate, y + 27);
+      ctx.fillText(formatINR(row.amount), colX.amount, y + 27);
       y += rowH;
     });
 
-    // Vehicle subtotal row (transparent so watermark shows through)
     ctx.strokeStyle = '#CBD5E1';
-    ctx.strokeRect(pad, y, contentW, 46);
+    ctx.strokeRect(pad, y, contentW, 42);
     ctx.fillStyle = '#000000';
-    ctx.font = '600 20px Inter, sans-serif';
+    ctx.font = '600 17px Inter, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('Vehicle subtotal', colX.rate, y + 29);
-    ctx.fillText(formatINR(round2(vehTotal)), colX.amount, y + 29);
-
-    y += 74;
+    ctx.fillText(`Vehicle subtotal (${veh.vehicleNumber || '-'})`, colX.rate, y + 27);
+    ctx.fillText(formatINR(round2(vehTotal)), colX.amount, y + 27);
+    y += 66;
   });
 
-  // Summary block
+  // Totals block
   ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(pad, y);
   ctx.lineTo(width - pad, y);
   ctx.stroke();
-  y += 38;
+  y += 32;
 
   const drawSummaryRow = (label: string, val: string, bold = false) => {
     ctx.fillStyle = '#000000';
-    ctx.font = bold ? 'bold 26px Inter, sans-serif' : '22px Inter, sans-serif';
+    ctx.font = bold ? 'bold 26px Inter, sans-serif' : '20px Inter, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(label, pad, y);
-    ctx.fillStyle = '#000000';
-    ctx.font = bold ? 'bold 30px Inter, sans-serif' : '600 22px Inter, sans-serif';
+    ctx.font = bold ? 'bold 28px Inter, sans-serif' : '600 20px Inter, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(val, width - pad, y);
-    y += bold ? 46 : 36;
+    y += bold ? 44 : 32;
   };
 
-  drawSummaryRow('Total trips', String(draft.totalTrips));
-  drawSummaryRow('Subtotal', formatINR(draft.subtotal));
-  draft.otherCharges.forEach((ch) => {
-    if (ch.label.trim() || ch.amount > 0) {
-      drawSummaryRow(ch.label || 'Other charge', formatINR(ch.amount));
-    }
-  });
-
-  if (draft.addGst) {
-    const halfPct = round2(draft.gst.taxPercent / 2);
-    const halfAmt = round2(draft.taxAmount / 2);
-    drawSummaryRow(`CGST (${halfPct}%) + SGST (${halfPct}%)`, formatINR(draft.taxAmount));
-    if (draft.gst.supplierGstin || draft.gst.customerGstin || draft.gst.sacHsn) {
-      ctx.fillStyle = '#000000';
-      ctx.font = '18px Inter, sans-serif';
-      ctx.textAlign = 'left';
-      const meta = [
-        draft.gst.supplierGstin ? `Supplier GSTIN: ${draft.gst.supplierGstin}` : '',
-        draft.gst.customerGstin ? `Customer GSTIN: ${draft.gst.customerGstin}` : '',
-        draft.gst.sacHsn ? `SAC/HSN: ${draft.gst.sacHsn}` : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      ctx.fillText(meta, pad, y);
-      y += 28;
-    }
-    void halfAmt;
+  drawSummaryRow('Total Hire', formatINR(draft.totalHire));
+  if (draft.advanceEnabled) drawSummaryRow('Advance', `- ${formatINR(draft.advance)}`);
+  drawSummaryRow('Balance', formatINR(draft.balance));
+  drawSummaryRow('Commission', `- ${formatINR(draft.commission)}`);
+  if (draft.mamulEnabled) {
+    const label = draft.mamulNote?.trim() ? `Mamul (${draft.mamulNote.trim()})` : 'Mamul';
+    drawSummaryRow(label, `- ${formatINR(draft.mamulAmount)}`);
+  }
+  if (draft.haltingEnabled) {
+    const label = draft.haltingDescription?.trim() || '';
+    drawSummaryRow(label, `+ ${formatINR(draft.haltingAmount)}`);
   }
 
-  y += 10;
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.beginPath();
+  ctx.moveTo(pad, y - 6);
+  ctx.lineTo(width - pad, y - 6);
+  ctx.stroke();
+  y += 28;
+  drawSummaryRow('Total', formatINR(draft.total), true);
+
+  if (draft.officeAdvance > 0) {
+    drawSummaryRow('Note: OFFICE ADVANCE', formatINR(draft.officeAdvance));
+  }
+
+  // Footer
+  y += 18;
   ctx.strokeStyle = '#CBD5E1';
   ctx.beginPath();
   ctx.moveTo(pad, y);
   ctx.lineTo(width - pad, y);
   ctx.stroke();
+  y += 34;
+
+  ctx.fillStyle = '#000000';
+  ctx.font = 'italic bold 20px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('We are Specialist in : Vegetable Express', width / 2, y);
   y += 42;
 
-  drawSummaryRow('Total', formatINR(draft.total), true);
+  ctx.font = '600 18px Inter, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Thanking', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText('For S.S.S.R.L.', width - pad, y);
+  y += 22;
 
-  // Convert to blob + dataURL
+  const nbText =
+    "N.B. Goods Carriers Owner's risk only. The Carriers and Suppliers are not responsible for any leakages, breakages and damages";
+  ctx.font = '15px Inter, sans-serif';
+  const nbLines = wrapText(ctx, nbText, contentW - 36);
+  const nbH = 26 + nbLines.length * 22;
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(pad, y, contentW, nbH);
+  ctx.textAlign = 'left';
+  nbLines.forEach((ln, li) => ctx.fillText(ln, pad + 18, y + 28 + li * 22));
+
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => {
       if (b) resolve(b);
@@ -316,9 +341,8 @@ export async function generateInvoicePng(
     }, 'image/png');
   });
 
-  const dataUrl = canvas.toDataURL('image/png');
   return {
-    dataUrl,
+    dataUrl: canvas.toDataURL('image/png'),
     blob,
     filename: getExportFilename(draft, 'png'),
     sizeLabel: formatBytes(blob.size),

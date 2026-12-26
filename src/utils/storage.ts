@@ -26,7 +26,9 @@ export function loadCompanySettings(): CompanySettings {
       const parsed = JSON.parse(raw) as Partial<CompanySettings>;
       return {
         companyName: parsed.companyName?.trim() || DEFAULT_COMPANY_SETTINGS.companyName,
+        subtitle: parsed.subtitle?.trim() || DEFAULT_COMPANY_SETTINGS.subtitle,
         address: parsed.address?.trim() || DEFAULT_COMPANY_SETTINGS.address,
+        serviceLine: parsed.serviceLine?.trim() || DEFAULT_COMPANY_SETTINGS.serviceLine,
         phone: parsed.phone?.trim() || DEFAULT_COMPANY_SETTINGS.phone,
       };
     }
@@ -42,7 +44,9 @@ export function saveCompanySettings(settings: CompanySettings): void {
       LS_COMPANY_KEY,
       JSON.stringify({
         companyName: settings.companyName.trim() || DEFAULT_COMPANY_SETTINGS.companyName,
+        subtitle: settings.subtitle.trim() || DEFAULT_COMPANY_SETTINGS.subtitle,
         address: settings.address.trim() || DEFAULT_COMPANY_SETTINGS.address,
+        serviceLine: settings.serviceLine.trim() || DEFAULT_COMPANY_SETTINGS.serviceLine,
         phone: settings.phone.trim() || DEFAULT_COMPANY_SETTINGS.phone,
       })
     );

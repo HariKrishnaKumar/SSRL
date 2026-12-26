@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ssrl-invoice-studio-v10';
+const CACHE_NAME = 'ssrl-invoice-studio-v12';
 const APP_SHELL = [
   './',
   './index.html',
