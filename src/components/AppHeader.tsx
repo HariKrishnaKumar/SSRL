@@ -37,9 +37,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-md flex items-center justify-between ${maxWidthClass}`}
         >
           <div className="flex items-center gap-gutter-sm">
-            <div className="w-9 h-9 rounded bg-primary text-on-primary font-headline text-label-md font-bold flex items-center justify-center shrink-0">
-              SSRL
-            </div>
+            <img
+              src="./icons/ssrl_logo.webp"
+              alt="SSRL"
+              className="w-10 h-10 object-contain shrink-0"
+            />
             <span
               className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
               data-design-text-token="title-md"
@@ -124,9 +126,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <span className="material-symbols-outlined text-[22px]">arrow_back</span>
               </button>
             )}
-            <div className="w-8 h-8 rounded bg-primary text-on-primary font-headline text-label-sm font-bold flex items-center justify-center shrink-0">
-              SSRL
-            </div>
+            <img
+              src="./icons/ssrl_logo.webp"
+              alt="SSRL"
+              className="w-9 h-9 object-contain shrink-0"
+            />
             <span
               className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
               data-design-text-token="title-md"
