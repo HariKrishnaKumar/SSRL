@@ -53,9 +53,8 @@ function getInitialScreen(): ScreenId {
 
 export const App: React.FC = () => {
   const [screen, setScreen] = useState<ScreenId>(getInitialScreen);
-  const [draft, setDraft] = useState<InvoiceDraft>(() => createEmptyDraft());
+  const [draft, setDraft] = useState<InvoiceDraft>(() => createEmptyDraft('manual'));
   const [hydrated, setHydrated] = useState(false);
-  const [entrySource, setEntrySource] = useState<'manual' | 'ai'>('manual');
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
@@ -84,10 +83,29 @@ export const App: React.FC = () => {
     loadDraft().then((saved) => {
       if (!active) return;
       if (saved) {
-        setDraft(recalculateDraft(saved));
-        if (saved.hasAiExtraction || saved.sourceImageDataUrl) {
-          setEntrySource('ai');
-        }
+        const inferredSource =
+          saved.source ||
+          (saved.hasAiExtraction
+            ? 'ai'
+            : saved.sourceImageDataUrl
+            ? 'upload'
+            : 'manual');
+        const inferredOrigin: 'manual' | 'upload' =
+          saved.sourceOrigin ||
+          (saved.sourceImageDataUrl && inferredSource !== 'manual' ? 'upload' : 'manual');
+        const normalized: InvoiceDraft = {
+          ...saved,
+          source: inferredSource,
+          sourceOrigin: inferredOrigin,
+          ...(inferredSource === 'manual' || inferredOrigin !== 'upload'
+            ? {
+                sourceImageDataUrl: undefined,
+                sourceImageName: undefined,
+                sourceImageType: undefined,
+              }
+            : {}),
+        };
+        setDraft(recalculateDraft(normalized));
       }
       setHydrated(true);
     });
@@ -155,16 +173,17 @@ export const App: React.FC = () => {
     setDraft((prev) => recalculateDraft(updater(prev)));
   }, []);
 
-  const handleStartManual = () => {
-    setEntrySource('manual');
-    if (!hasDraftContent(draft)) {
-      setDraft(createEmptyDraft());
-    }
+  const handleStartManual = async () => {
+    const fresh = createEmptyDraft('manual');
+    await clearDraftStorage();
+    setDraft(fresh);
     navigate('02_manual_entry');
   };
 
-  const handleStartUpload = () => {
-    setEntrySource('ai');
+  const handleStartUpload = async () => {
+    const fresh = createEmptyDraft('upload');
+    await clearDraftStorage();
+    setDraft(fresh);
     navigate('03_upload_handwritten_invoice');
   };
 
@@ -173,9 +192,9 @@ export const App: React.FC = () => {
       navigate('08_export_share');
     } else if (draft.status === 'verified') {
       navigate('07_invoice_preview');
-    } else if (draft.hasAiExtraction) {
+    } else if (draft.source === 'ai' || draft.hasAiExtraction) {
       navigate('06_verify_edit');
-    } else if (draft.sourceImageDataUrl) {
+    } else if (draft.source === 'upload') {
       navigate('03_upload_handwritten_invoice');
     } else {
       navigate('02_manual_entry');
@@ -185,14 +204,19 @@ export const App: React.FC = () => {
   const handleConfirmClear = async () => {
     setClearOpen(false);
     await clearDraftStorage();
-    setDraft(createEmptyDraft());
-    setEntrySource('manual');
+    setDraft(createEmptyDraft('manual'));
     navigate('01_home');
   };
 
   const handleNavigateStep = (step: 1 | 2 | 3 | 4) => {
     if (step === 1) {
-      navigate(entrySource === 'ai' ? '05_paste_ai_result' : '02_manual_entry');
+      navigate(
+        draft.source === 'upload'
+          ? '03_upload_handwritten_invoice'
+          : draft.source === 'ai'
+          ? '05_paste_ai_result'
+          : '02_manual_entry'
+      );
     } else if (step === 2) {
       navigate('06_verify_edit');
     } else if (step === 3) {
@@ -240,6 +264,8 @@ export const App: React.FC = () => {
           onSelectImage={(dataUrl, name, type) =>
             updateDraft((prev) => ({
               ...prev,
+              source: 'upload',
+              sourceOrigin: 'upload',
               sourceImageDataUrl: dataUrl,
               sourceImageName: name,
               sourceImageType: type,
@@ -248,6 +274,8 @@ export const App: React.FC = () => {
           onRemoveImage={() =>
             updateDraft((prev) => ({
               ...prev,
+              source: 'upload',
+              sourceOrigin: 'upload',
               sourceImageDataUrl: undefined,
               sourceImageName: undefined,
               sourceImageType: undefined,
@@ -275,9 +303,26 @@ export const App: React.FC = () => {
           onOpenTheme={() => setThemeOpen(true)}
           onBack={() => navigate('04_ai_prompt_handoff')}
           onParsedDraft={(parsed) => {
-            setEntrySource('ai');
-            setDraft(parsed);
-            saveDraft(parsed).catch(() => {});
+            const cameFromUpload =
+              draft.source === 'upload' || draft.sourceOrigin === 'upload';
+            const nextDraft: InvoiceDraft = recalculateDraft({
+              ...parsed,
+              source: 'ai',
+              sourceOrigin: cameFromUpload ? 'upload' : 'manual',
+              ...(cameFromUpload
+                ? {
+                    sourceImageDataUrl: draft.sourceImageDataUrl,
+                    sourceImageName: draft.sourceImageName,
+                    sourceImageType: draft.sourceImageType,
+                  }
+                : {
+                    sourceImageDataUrl: undefined,
+                    sourceImageName: undefined,
+                    sourceImageType: undefined,
+                  }),
+            });
+            setDraft(nextDraft);
+            saveDraft(nextDraft).catch(() => {});
           }}
           onOpenVerification={() => navigate('06_verify_edit')}
           onNavigateStep={handleNavigateStep}
@@ -290,7 +335,11 @@ export const App: React.FC = () => {
           resolvedTheme={resolvedTheme}
           onOpenTheme={() => setThemeOpen(true)}
           onBack={() =>
-            navigate(entrySource === 'ai' ? '05_paste_ai_result' : '02_manual_entry')
+            navigate(
+              draft.source === 'manual'
+                ? '02_manual_entry'
+                : '05_paste_ai_result'
+            )
           }
           onChangeDraft={updateDraft}
           onApprove={() => {

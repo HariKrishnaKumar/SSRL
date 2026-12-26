@@ -475,7 +475,7 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
           className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0"
         >
           <img
-            src="/icons/god_watermark.png"
+            src="./icons/god_watermark.png"
             alt=""
             className="w-[60%] max-w-[60%] h-auto object-contain opacity-10"
           />
@@ -484,7 +484,7 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
         <div className="relative z-10 flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
           <div className="flex items-center gap-gutter-md min-w-0">
             <img
-              src="/icons/ssrl_logo.webp"
+              src="./icons/ssrl_logo.webp"
               alt="SSRL Logo"
               className="h-12 w-auto object-contain shrink-0"
             />

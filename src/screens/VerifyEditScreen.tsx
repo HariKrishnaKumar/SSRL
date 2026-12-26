@@ -83,24 +83,17 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
     ? `Today · ${formatIsoToDisplay(draft.invoiceDate)}`
     : formatIsoToDisplay(draft.invoiceDate);
 
-  const sourceImageContent = draft.sourceImageDataUrl ? (
+  const showImagePanel =
+    Boolean(draft.sourceImageDataUrl) &&
+    (draft.source === 'upload' ||
+      (draft.source === 'ai' && draft.sourceOrigin === 'upload'));
+
+  const sourceImageContent = (
     <img
       src={draft.sourceImageDataUrl}
       alt="Handwritten invoice source image"
       className="w-full rounded-md object-cover"
     />
-  ) : (
-    <div className="rounded-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container py-16 px-gutter-lg flex flex-col items-center justify-center gap-gutter-sm text-center">
-      <span
-        className="material-symbols-outlined text-[36px] text-light-on-surface-variant dark:text-dark-on-surface-variant"
-        aria-hidden="true"
-      >
-        image
-      </span>
-      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        No source image attached. You can still verify and edit every field below.
-      </p>
-    </div>
   );
 
   // Flatten rows with their vehicle reference for display matching Stitch
@@ -190,51 +183,63 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
           </div>
         </div>
 
-        {/* Mobile Segmented Control */}
-        <div className="md:hidden grid grid-cols-2 p-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-          <button
-            type="button"
-            onClick={() => setMobileTab('image')}
-            className={
-              mobileTab === 'image'
-                ? 'min-h-[40px] rounded-sm bg-light-surface dark:bg-dark-surface shadow-sm font-label text-label-md text-light-on-surface dark:text-dark-on-surface'
-                : 'min-h-[40px] rounded-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }
-          >
-            Source image
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileTab('fields')}
-            className={
-              mobileTab === 'fields'
-                ? 'min-h-[40px] rounded-sm bg-light-surface dark:bg-dark-surface shadow-sm font-label text-label-md text-light-on-surface dark:text-dark-on-surface'
-                : 'min-h-[40px] rounded-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }
-          >
-            Fields
-          </button>
-        </div>
-
-        {/* Side-by-side on tablet/desktop, tabbed on mobile */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
-          {/* Source Image Panel */}
-          <section
-            className={`${
-              mobileTab === 'image' ? 'block' : 'hidden md:block'
-            } lg:col-span-5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-md shadow-sm md:sticky md:top-20`}
-          >
-            <span className="hidden md:block font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-gutter-sm">
+        {/* Mobile Segmented Control (only shown when this draft has an uploaded source image) */}
+        {showImagePanel && (
+          <div className="md:hidden grid grid-cols-2 p-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <button
+              type="button"
+              onClick={() => setMobileTab('image')}
+              className={
+                mobileTab === 'image'
+                  ? 'min-h-[40px] rounded-sm bg-light-surface dark:bg-dark-surface shadow-sm font-label text-label-md text-light-on-surface dark:text-dark-on-surface'
+                  : 'min-h-[40px] rounded-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              }
+            >
               Source image
-            </span>
-            {sourceImageContent}
-          </section>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('fields')}
+              className={
+                mobileTab === 'fields'
+                  ? 'min-h-[40px] rounded-sm bg-light-surface dark:bg-dark-surface shadow-sm font-label text-label-md text-light-on-surface dark:text-dark-on-surface'
+                  : 'min-h-[40px] rounded-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              }
+            >
+              Fields
+            </button>
+          </div>
+        )}
+
+        {/* Side-by-side when draft has an uploaded image; full-width form when manual or AI without upload */}
+        <div
+          className={
+            showImagePanel
+              ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start'
+              : 'flex flex-col gap-gutter-md lg:gap-gutter-lg'
+          }
+        >
+          {/* Source Image Panel */}
+          {showImagePanel && (
+            <section
+              className={`${
+                mobileTab === 'image' ? 'block' : 'hidden md:block'
+              } lg:col-span-5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-md shadow-sm md:sticky md:top-20`}
+            >
+              <span className="hidden md:block font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-gutter-sm">
+                Source image
+              </span>
+              {sourceImageContent}
+            </section>
+          )}
 
           {/* Fields Column */}
           <div
             className={`${
-              mobileTab === 'fields' ? 'flex' : 'hidden md:flex'
-            } lg:col-span-7 flex-col gap-gutter-md lg:gap-gutter-lg`}
+              showImagePanel
+                ? `${mobileTab === 'fields' ? 'flex' : 'hidden md:flex'} lg:col-span-7`
+                : 'flex w-full'
+            } flex-col gap-gutter-md lg:gap-gutter-lg`}
           >
             {/* Header Fields */}
             <section

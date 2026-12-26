@@ -78,8 +78,8 @@ export async function generateInvoicePng(
   }
 
   const [logoImg, watermarkImg] = await Promise.all([
-    loadImage('/icons/ssrl_logo.webp'),
-    loadImage('/icons/god_watermark.png'),
+    loadImage('./icons/ssrl_logo.webp'),
+    loadImage('./icons/god_watermark.png'),
   ]);
 
   // White background matching printed invoice

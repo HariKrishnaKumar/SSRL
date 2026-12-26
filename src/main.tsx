@@ -12,7 +12,7 @@ import { App } from './App';
 // Register Service Worker for offline PWA support
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
       // Non-fatal in environments without SW support
     });
   });

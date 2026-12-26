@@ -1,4 +1,5 @@
 export type InvoiceStatus = 'draft' | 'verified' | 'exported';
+export type DraftSource = 'manual' | 'upload' | 'ai';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type ScreenId =
@@ -99,6 +100,10 @@ export interface InvoiceDraft {
   id: string;
   /** Unique ID per invoice session so duplicate invoice-number suffixes only apply across distinct invoices */
   instanceId?: string;
+  /** Origin/workflow source of this draft: manual entry, uploaded image, or pasted AI result */
+  source: DraftSource;
+  /** Tracks whether an AI-parsed draft originated from an upload or manual flow */
+  sourceOrigin?: 'manual' | 'upload';
   invoiceNumber: string;
   /** Stored internally as ISO YYYY-MM-DD */
   invoiceDate: string;
@@ -181,7 +186,7 @@ export function createEmptyVehicle(dateIso = getTodayIso()): VehicleGroup {
   };
 }
 
-export function createEmptyDraft(): InvoiceDraft {
+export function createEmptyDraft(source: DraftSource = 'manual'): InvoiceDraft {
   const today = getTodayIso();
   const nowIso = new Date().toISOString();
   const dd = today.slice(8, 10);
@@ -190,6 +195,8 @@ export function createEmptyDraft(): InvoiceDraft {
   return {
     id: 'current',
     instanceId: uid('inv'),
+    source,
+    sourceOrigin: source === 'upload' ? 'upload' : 'manual',
     invoiceNumber: `SSRL0000${dd}${mm}${yy}`,
     invoiceDate: today,
     customerName: '',
