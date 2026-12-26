@@ -1,8 +1,10 @@
-const CACHE_NAME = 'ssrl-invoice-studio-v9';
+const CACHE_NAME = 'ssrl-invoice-studio-v10';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './icons/favicon-32.png',
+  './icons/favicon-64.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
