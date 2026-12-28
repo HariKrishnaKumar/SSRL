@@ -5,6 +5,7 @@ import {
   getTodayIso,
   isoToDisplay,
 } from '../types/invoice';
+import { isValidVehicleNumber, sanitizePhoneInput } from '../types/tripRecord';
 import { getTakenInvoiceNumbers } from './storage';
 
 /**
@@ -151,13 +152,20 @@ export function recalculateDraft(draft: InvoiceDraft): InvoiceDraft {
       ? round2(parsedHire)
       : tripDerivedTotal;
 
-  // Advance reduces Balance only when toggle is ON
+  // Halting is included only when toggle is ON
+  const parsedHalting = parseNumericInput(draft.haltingAmountInput || '');
+  const haltingAmount =
+    draft.haltingEnabled && Number.isFinite(parsedHalting) && parsedHalting >= 0
+      ? round2(parsedHalting)
+      : 0;
+
+  // Exact formula: Balance = Trip Amount + Halting - Advance
   const parsedAdvance = parseNumericInput(draft.advanceInput || '');
   const advance =
     draft.advanceEnabled && Number.isFinite(parsedAdvance) && parsedAdvance >= 0
       ? round2(parsedAdvance)
       : 0;
-  const balance = round2(totalHire - advance);
+  const balance = round2(totalHire + haltingAmount - advance);
 
   const parsedCommission = parseNumericInput(draft.commissionInput || '');
   const commission =
@@ -172,20 +180,22 @@ export function recalculateDraft(draft: InvoiceDraft): InvoiceDraft {
       ? round2(parsedMamul)
       : 0;
 
-  // Halting is included in final Total only when toggle is ON
-  const parsedHalting = parseNumericInput(draft.haltingAmountInput || '');
-  const haltingAmount =
-    draft.haltingEnabled && Number.isFinite(parsedHalting) && parsedHalting >= 0
-      ? round2(parsedHalting)
-      : 0;
-
   const parsedOfficeAdv = parseNumericInput(draft.officeAdvanceInput || '');
   const officeAdvance =
     Number.isFinite(parsedOfficeAdv) && parsedOfficeAdv >= 0
       ? round2(parsedOfficeAdv)
       : 0;
 
-  const total = round2(balance - commission - mamulAmount + haltingAmount);
+  // Exact formula: Total = Balance - Commission - Mamul (editable via override)
+  const calculatedTotal = round2(balance - commission - mamulAmount);
+  const hasManualTotal = Boolean(
+    draft.totalManuallyEdited && (draft.totalOverrideInput || '').trim() !== ''
+  );
+  const parsedOverride = parseNumericInput(draft.totalOverrideInput || '');
+  const total =
+    hasManualTotal && Number.isFinite(parsedOverride)
+      ? round2(parsedOverride)
+      : calculatedTotal;
 
   const primaryVehicle = vehicles[0]?.vehicleNumber || '';
   const invoiceNumber =
@@ -196,8 +206,20 @@ export function recalculateDraft(draft: InvoiceDraft): InvoiceDraft {
   return {
     ...draft,
     invoiceNumber,
-    vehicles,
-    otherCharges,
+    customerName: (draft.customerName || '').toUpperCase(),
+    toLocation: (draft.toLocation || '').toUpperCase(),
+    ownerName: (draft.ownerName || '').toUpperCase(),
+    driverName: (draft.driverName || '').toUpperCase(),
+    totalWeight: (draft.totalWeight || '').toUpperCase(),
+    weightPerTon: (draft.weightPerTon || '').toUpperCase(),
+    haltingDescription: (draft.haltingDescription || '').toUpperCase(),
+    mamulNote: (draft.mamulNote || '').toUpperCase(),
+    vehicles: vehicles.map((v) => ({
+      ...v,
+      vehicleNumber: (v.vehicleNumber || '').toUpperCase(),
+      rows: v.rows.map((r) => ({ ...r, particulars: (r.particulars || '').toUpperCase() })),
+    })),
+    otherCharges: otherCharges.map((c) => ({ ...c, label: (c.label || '').toUpperCase() })),
     gst: {
       ...draft.gst,
       taxPercent,
@@ -263,6 +285,14 @@ export function validateDraft(draft: InvoiceDraft): ValidationIssue[] {
         severity: 'error',
         field: `vehicles[${vi}].vehicleNumber`,
         message: `Vehicle ${vi + 1} number is required.`,
+        vehicleId: veh.id,
+      });
+    } else if (!isValidVehicleNumber(veh.vehicleNumber)) {
+      issues.push({
+        id: `veh-${veh.id}-format`,
+        severity: 'error',
+        field: `vehicles[${vi}].vehicleNumber`,
+        message: 'Use format AA 00 AA 0000 (e.g. KA 02 HT 1230).',
         vehicleId: veh.id,
       });
     }
@@ -346,6 +376,25 @@ export function validateDraft(draft: InvoiceDraft): ValidationIssue[] {
     });
   });
 
+  const ownerPhone = sanitizePhoneInput(draft.ownerNumber || '');
+  if (ownerPhone.length > 0 && ownerPhone.length !== 10) {
+    issues.push({
+      id: 'owner-phone-len',
+      severity: 'error',
+      field: 'ownerNumber',
+      message: 'Owner number must be exactly 10 digits.',
+    });
+  }
+  const driverPhone = sanitizePhoneInput(draft.driverNumber || '');
+  if (driverPhone.length > 0 && driverPhone.length !== 10) {
+    issues.push({
+      id: 'driver-phone-len',
+      severity: 'error',
+      field: 'driverNumber',
+      message: 'Driver number must be exactly 10 digits.',
+    });
+  }
+
   if (draft.addGst) {
     const taxNum = parseNumericInput(draft.gst.taxPercentInput);
     if (!Number.isFinite(taxNum) || taxNum < 0 || taxNum > 100) {
@@ -401,20 +450,21 @@ export function formatInvoicePlainText(
   lines.push('----------------------------------------');
   lines.push(`Invoice No: ${draft.invoiceNumber || '-'}`);
   lines.push(`Date: ${formatIsoToDisplay(draft.invoiceDate)}`);
-  lines.push(`Vehicle / Lorry No.: ${draft.vehicles[0]?.vehicleNumber || '-'}`);
-  lines.push(`From: BANGALORE | To: ${draft.toLocation || '-'}`);
-  lines.push(`Party Name: ${draft.customerName || '-'}`);
+  lines.push(`Vehicle / Lorry No.: ${(draft.vehicles[0]?.vehicleNumber || '-').toUpperCase()}`);
+  lines.push(`From: BANGALORE | To: ${(draft.toLocation || '-').toUpperCase()}`);
+  lines.push(`Party Name: ${(draft.customerName || '-').toUpperCase()}`);
   if (draft.ownerName || draft.ownerNumber) {
-    lines.push(`Owner: ${draft.ownerName || '-'} (${draft.ownerNumber || '-'})`);
+    lines.push(`Owner: ${(draft.ownerName || '-').toUpperCase()} (${draft.ownerNumber || '-'})`);
   }
   if (draft.driverName || draft.driverNumber) {
-    lines.push(`Driver: ${draft.driverName || '-'} (${draft.driverNumber || '-'})`);
+    lines.push(`Driver: ${(draft.driverName || '-').toUpperCase()} (${draft.driverNumber || '-'})`);
   }
-  if (draft.totalWeight || draft.weightPerTon) {
-    lines.push(
-      `Total weight: ${draft.totalWeight || '-'} | Weight/ton: ${draft.weightPerTon || '-'}`
-    );
-  }
+  const wtPerTonPart = `Weight/ton: ${draft.weightPerTon?.trim() ? draft.weightPerTon.trim().toUpperCase() : 'nil'}`;
+  lines.push(
+    draft.totalWeightEnabled
+      ? `Total weight: ${draft.totalWeight?.trim() ? draft.totalWeight.trim().toUpperCase() : 'nil'} | ${wtPerTonPart}`
+      : wtPerTonPart
+  );
   lines.push('');
 
   draft.vehicles.forEach((veh) => {
@@ -430,19 +480,21 @@ export function formatInvoicePlainText(
     lines.push('');
   });
 
+  lines.push(`Total Trips: ${draft.totalTrips}`);
+  lines.push(`Subtotal: ${formatINR(draft.subtotal)}`);
   lines.push(`Total Hire: ${formatINR(draft.totalHire)}`);
-  if (draft.advanceEnabled) {
-    lines.push(`Advance: ${formatINR(draft.advance)}`);
-  }
-  lines.push(`Balance: ${formatINR(draft.balance)}`);
-  lines.push(`Commission: ${formatINR(draft.commission)}`);
-  if (draft.mamulEnabled) {
-    const label = draft.mamulNote?.trim() ? `Mamul (${draft.mamulNote.trim()})` : 'Mamul';
-    lines.push(`${label}: ${formatINR(draft.mamulAmount)}`);
-  }
   if (draft.haltingEnabled) {
     const hDesc = draft.haltingDescription?.trim();
-    lines.push(hDesc ? `${hDesc}: ${formatINR(draft.haltingAmount)}` : `${formatINR(draft.haltingAmount)}`);
+    lines.push(hDesc ? `${hDesc}: + ${formatINR(draft.haltingAmount)}` : `Halting: + ${formatINR(draft.haltingAmount)}`);
+  }
+  if (draft.advanceEnabled) {
+    lines.push(`Advance: - ${formatINR(draft.advance)}`);
+  }
+  lines.push(`Balance: ${formatINR(draft.balance)}`);
+  lines.push(`Commission: - ${formatINR(draft.commission)}`);
+  if (draft.mamulEnabled) {
+    const label = draft.mamulNote?.trim() ? `Mamul (${draft.mamulNote.trim()})` : 'Mamul';
+    lines.push(`${label}: - ${formatINR(draft.mamulAmount)}`);
   }
   lines.push(`Total: ${formatINR(draft.total)}`);
   if (draft.officeAdvance > 0) {

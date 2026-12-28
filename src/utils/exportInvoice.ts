@@ -162,12 +162,14 @@ export async function generateInvoicePng(
   const colW = contentW / 3;
   const drawCell = (col: number, rowY: number, label: string, val?: string) => {
     const cx = pad + 20 + col * colW;
+    const t = (val || '').trim();
+    const out = !t ? '-' : t.toLowerCase() === 'nil' ? 'nil' : t.toUpperCase();
     ctx.fillStyle = '#000000';
     ctx.textAlign = 'left';
     ctx.font = '600 14px Inter, sans-serif';
     ctx.fillText(label, cx, rowY);
     ctx.font = '500 18px Inter, sans-serif';
-    ctx.fillText(val?.trim() ? val : '-', cx, rowY + 24);
+    ctx.fillText(out, cx, rowY + 24);
   };
 
   drawCell(0, boxTop + 28, 'Vehicle / Lorry No.', draft.vehicles[0]?.vehicleNumber || '-');
@@ -187,11 +189,13 @@ export async function generateInvoicePng(
 
   drawCell(0, boxTop + 150, 'Owner Name', draft.ownerName);
   drawCell(1, boxTop + 150, 'Driver Name', draft.driverName);
-  drawCell(2, boxTop + 150, 'Total Weight', draft.totalWeight);
+  if (draft.totalWeightEnabled) {
+    drawCell(2, boxTop + 150, 'Total Weight', draft.totalWeight?.trim() || 'nil');
+  }
 
   drawCell(0, boxTop + 204, 'Owner Number', draft.ownerNumber);
   drawCell(1, boxTop + 204, 'Driver Number', draft.driverNumber);
-  drawCell(2, boxTop + 204, 'Total Weight per Ton', draft.weightPerTon);
+  drawCell(2, boxTop + 204, 'Total Weight per Ton', draft.weightPerTon?.trim() || 'nil');
 
   const boxH = 248;
   ctx.strokeStyle = '#CBD5E1';
@@ -230,7 +234,7 @@ export async function generateInvoicePng(
       vehTotal += row.amount;
       ctx.font = '18px Inter, sans-serif';
       const partMaxW = (showTrips ? colX.trips - 60 : colX.rate - 130) - colX.part;
-      const lines = wrapText(ctx, row.particulars || '-', partMaxW);
+      const lines = wrapText(ctx, row.particulars?.trim() ? row.particulars.toUpperCase() : '-', partMaxW);
       const rowH = Math.max(42, 18 + lines.length * 24);
       ctx.strokeStyle = '#CBD5E1';
       ctx.strokeRect(pad, y, contentW, rowH);
@@ -276,17 +280,18 @@ export async function generateInvoicePng(
     y += bold ? 44 : 32;
   };
 
-  drawSummaryRow('Total Hire', formatINR(draft.totalHire));
+  drawSummaryRow('Total Trips', String(draft.totalTrips));
+  drawSummaryRow('Subtotal', formatINR(draft.subtotal));
+  if (draft.haltingEnabled) {
+    const label = draft.haltingDescription?.trim() ? draft.haltingDescription.trim().toUpperCase() : '';
+    drawSummaryRow(label, `+ ${formatINR(draft.haltingAmount)}`);
+  }
   if (draft.advanceEnabled) drawSummaryRow('Advance', `- ${formatINR(draft.advance)}`);
   drawSummaryRow('Balance', formatINR(draft.balance));
   drawSummaryRow('Commission', `- ${formatINR(draft.commission)}`);
   if (draft.mamulEnabled) {
-    const label = draft.mamulNote?.trim() ? `Mamul (${draft.mamulNote.trim()})` : 'Mamul';
+    const label = draft.mamulNote?.trim() ? `Mamul (${draft.mamulNote.trim().toUpperCase()})` : 'Mamul';
     drawSummaryRow(label, `- ${formatINR(draft.mamulAmount)}`);
-  }
-  if (draft.haltingEnabled) {
-    const label = draft.haltingDescription?.trim() || '';
-    drawSummaryRow(label, `+ ${formatINR(draft.haltingAmount)}`);
   }
 
   ctx.strokeStyle = '#CBD5E1';

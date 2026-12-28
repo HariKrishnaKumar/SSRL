@@ -9,6 +9,10 @@ import {
   createEmptyRow,
 } from '../types/invoice';
 import {
+  formatVehicleNumberInput,
+  sanitizePhoneInput,
+} from '../types/tripRecord';
+import {
   formatINR,
   formatIsoToDisplay,
   isTodayIso,
@@ -56,13 +60,21 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
       (showErrors || haltingTouched || (draft.haltingAmountInput || '').trim() !== '')
   );
 
+  const primaryVehicle = draft.vehicles[0];
+  const primaryVehId = primaryVehicle?.id;
+  const vehErr = issues.find((i) => i.field === 'vehicles[0].vehicleNumber');
+  const ownerPhoneErr = issues.find((i) => i.field === 'ownerNumber');
+  const driverPhoneErr = issues.find((i) => i.field === 'driverNumber');
+
   const handleContinue = () => {
-    if (haltingErr) {
+    if (haltingErr || ownerPhoneErr || driverPhoneErr || (primaryVehicle?.vehicleNumber && vehErr)) {
       setShowErrors(true);
       setHaltingTouched(true);
       setMobileTab('fields');
-      haltingAmountRef.current?.focus();
-      haltingAmountRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (haltingErr) {
+        haltingAmountRef.current?.focus();
+        haltingAmountRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
     onApprove();
@@ -72,10 +84,6 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
     Boolean(draft.sourceImageDataUrl) &&
     (draft.source === 'upload' ||
       (draft.source === 'ai' && draft.sourceOrigin === 'upload'));
-
-  const primaryVehicle = draft.vehicles[0];
-  const primaryVehId = primaryVehicle?.id;
-  const vehErr = issues.find((i) => i.field === 'vehicles[0].vehicleNumber');
 
   const handleSaveDate = () => {
     const iso = parseDisplayDateToIso(dateInput);
@@ -242,10 +250,11 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                   <input
                     type="text"
                     value={primaryVehicle?.vehicleNumber || ''}
-                    placeholder="KA 02 HT 3204"
+                    placeholder="KA 02 HT 1230"
+                    maxLength={13}
                     aria-invalid={Boolean(vehErr)}
                     onChange={(e) => {
-                      const val = e.target.value;
+                      const val = formatVehicleNumberInput(e.target.value);
                       onChangeDraft((prev) => ({
                         ...prev,
                         vehicles: prev.vehicles.map((v, i) =>
@@ -253,7 +262,7 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                         ),
                       }));
                     }}
-                    className={`${inputBase} ${vehErr ? 'border-2 border-error' : ''}`}
+                    className={`${inputBase} uppercase ${vehErr ? 'border-2 border-error' : ''}`}
                   />
                   {vehErr && (
                     <span className="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
@@ -336,9 +345,12 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                     value={draft.toLocation || ''}
                     placeholder="Enter destination"
                     onChange={(e) =>
-                      onChangeDraft((prev) => ({ ...prev, toLocation: e.target.value }))
+                      onChangeDraft((prev) => ({
+                        ...prev,
+                        toLocation: e.target.value.toUpperCase(),
+                      }))
                     }
-                    className={inputBase}
+                    className={`${inputBase} uppercase`}
                   />
                 </label>
 
@@ -351,9 +363,12 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                     value={draft.customerName}
                     placeholder="Enter party name"
                     onChange={(e) =>
-                      onChangeDraft((prev) => ({ ...prev, customerName: e.target.value }))
+                      onChangeDraft((prev) => ({
+                        ...prev,
+                        customerName: e.target.value.toUpperCase(),
+                      }))
                     }
-                    className={inputBase}
+                    className={`${inputBase} uppercase`}
                   />
                 </label>
               </div>
@@ -377,9 +392,12 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                       value={draft.ownerName || ''}
                       placeholder="Enter owner name"
                       onChange={(e) =>
-                        onChangeDraft((prev) => ({ ...prev, ownerName: e.target.value }))
+                        onChangeDraft((prev) => ({
+                          ...prev,
+                          ownerName: e.target.value.toUpperCase(),
+                        }))
                       }
-                      className={inputBase}
+                      className={`${inputBase} uppercase`}
                     />
                   </label>
 
@@ -389,13 +407,26 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                     </span>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={draft.ownerNumber || ''}
-                      placeholder="Enter owner mobile number"
+                      placeholder="10 digits"
+                      aria-invalid={Boolean(showErrors && ownerPhoneErr)}
                       onChange={(e) =>
-                        onChangeDraft((prev) => ({ ...prev, ownerNumber: e.target.value }))
+                        onChangeDraft((prev) => ({
+                          ...prev,
+                          ownerNumber: sanitizePhoneInput(e.target.value),
+                        }))
                       }
-                      className={`${inputBase} tabular-nums`}
+                      className={`${inputBase} tabular-nums ${
+                        showErrors && ownerPhoneErr ? 'border-2 border-error' : ''
+                      }`}
                     />
+                    {showErrors && ownerPhoneErr && (
+                      <span className="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
+                        {ownerPhoneErr.message}
+                      </span>
+                    )}
                   </label>
                 </div>
 
@@ -410,9 +441,12 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                       value={draft.driverName || ''}
                       placeholder="Enter driver name"
                       onChange={(e) =>
-                        onChangeDraft((prev) => ({ ...prev, driverName: e.target.value }))
+                        onChangeDraft((prev) => ({
+                          ...prev,
+                          driverName: e.target.value.toUpperCase(),
+                        }))
                       }
-                      className={inputBase}
+                      className={`${inputBase} uppercase`}
                     />
                   </label>
 
@@ -422,33 +456,59 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                     </span>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={draft.driverNumber || ''}
-                      placeholder="Enter driver mobile number"
+                      placeholder="10 digits"
+                      aria-invalid={Boolean(showErrors && driverPhoneErr)}
                       onChange={(e) =>
-                        onChangeDraft((prev) => ({ ...prev, driverNumber: e.target.value }))
+                        onChangeDraft((prev) => ({
+                          ...prev,
+                          driverNumber: sanitizePhoneInput(e.target.value),
+                        }))
                       }
-                      className={`${inputBase} tabular-nums`}
+                      className={`${inputBase} tabular-nums ${
+                        showErrors && driverPhoneErr ? 'border-2 border-error' : ''
+                      }`}
                     />
+                    {showErrors && driverPhoneErr && (
+                      <span className="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
+                        {driverPhoneErr.message}
+                      </span>
+                    )}
                   </label>
                 </div>
 
-                {/* Column 3: Total Weight, then Total Weight per Ton */}
+                {/* Column 3: Total Weight toggle + Total Weight per Ton (always shown) */}
                 <div className="flex flex-col gap-gutter-md">
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                      Total Weight
-                    </span>
-                    <input
-                      type="text"
-                      value={draft.totalWeight || ''}
-                      placeholder="e.g. 12 tons"
-                      onChange={(e) =>
-                        onChangeDraft((prev) => ({ ...prev, totalWeight: e.target.value }))
+                  <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container/50 px-gutter-sm py-0.5">
+                    <ToggleSwitch
+                      checked={Boolean(draft.totalWeightEnabled)}
+                      onChange={(next) =>
+                        onChangeDraft((prev) => ({ ...prev, totalWeightEnabled: next }))
                       }
-                      className={`${inputBase} tabular-nums`}
+                      label="Total Weight"
                     />
-                  </label>
-
+                  </div>
+                  {draft.totalWeightEnabled && (
+                    <label className="flex flex-col gap-gutter-xs">
+                      <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                        Total Weight
+                      </span>
+                      <input
+                        type="text"
+                        value={draft.totalWeight || ''}
+                        placeholder="nil"
+                        onChange={(e) =>
+                          onChangeDraft((prev) => ({
+                            ...prev,
+                            totalWeight: e.target.value.toUpperCase(),
+                          }))
+                        }
+                        className={`${inputBase} uppercase tabular-nums`}
+                      />
+                    </label>
+                  )}
                   <label className="flex flex-col gap-gutter-xs">
                     <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                       Total Weight per Ton
@@ -456,11 +516,14 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                     <input
                       type="text"
                       value={draft.weightPerTon || ''}
-                      placeholder="e.g. ₹1,500 / ton"
+                      placeholder="nil"
                       onChange={(e) =>
-                        onChangeDraft((prev) => ({ ...prev, weightPerTon: e.target.value }))
+                        onChangeDraft((prev) => ({
+                          ...prev,
+                          weightPerTon: e.target.value.toUpperCase(),
+                        }))
                       }
-                      className={`${inputBase} tabular-nums`}
+                      className={`${inputBase} uppercase tabular-nums`}
                     />
                   </label>
                 </div>
@@ -546,17 +609,45 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                   />
                 </label>
 
-                <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                    Total Rs.
-                  </span>
+                <div className="flex flex-col gap-gutter-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                      Total Rs.
+                    </span>
+                    {draft.totalManuallyEdited && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeDraft((prev) => ({
+                            ...prev,
+                            totalManuallyEdited: false,
+                            totalOverrideInput: '',
+                          }))
+                        }
+                        className="font-label text-label-sm text-light-on-primary-container dark:text-primary hover:underline"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
-                    value={formatINR(draft.total)}
-                    readOnly
-                    className={`${readOnlyBase} tabular-nums text-right font-bold`}
+                    inputMode="decimal"
+                    value={
+                      draft.totalManuallyEdited
+                        ? draft.totalOverrideInput ?? ''
+                        : String(draft.total)
+                    }
+                    onChange={(e) =>
+                      onChangeDraft((prev) => ({
+                        ...prev,
+                        totalManuallyEdited: true,
+                        totalOverrideInput: e.target.value,
+                      }))
+                    }
+                    className={`${inputBase} bg-light-surface-container/60 dark:bg-dark-surface-container-high/60 tabular-nums text-right font-bold`}
                   />
-                </label>
+                </div>
 
                 {/* Mamul toggle + conditional text note & number input */}
                 <div className="md:col-span-2 flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container/50 px-gutter-md py-gutter-xs">
@@ -578,9 +669,12 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                           value={draft.mamulNote || ''}
                           placeholder="Enter name or note"
                           onChange={(e) =>
-                            onChangeDraft((prev) => ({ ...prev, mamulNote: e.target.value }))
+                            onChangeDraft((prev) => ({
+                              ...prev,
+                              mamulNote: e.target.value.toUpperCase(),
+                            }))
                           }
-                          className={`${inputBase} bg-light-surface dark:bg-dark-surface`}
+                          className={`${inputBase} uppercase bg-light-surface dark:bg-dark-surface`}
                         />
                       </label>
                       <label className="flex flex-col gap-gutter-xs">
@@ -628,10 +722,10 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                           onChange={(e) =>
                             onChangeDraft((prev) => ({
                               ...prev,
-                              haltingDescription: e.target.value,
+                              haltingDescription: e.target.value.toUpperCase(),
                             }))
                           }
-                          className={`${inputBase} bg-light-surface dark:bg-dark-surface`}
+                          className={`${inputBase} uppercase bg-light-surface dark:bg-dark-surface`}
                         />
                       </label>
                       <label className="flex flex-col gap-gutter-xs">
@@ -841,7 +935,7 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                                             ...v,
                                             rows: v.rows.map((r) =>
                                               r.id === row.id
-                                                ? { ...r, particulars: e.target.value }
+                                                ? { ...r, particulars: e.target.value.toUpperCase() }
                                                 : r
                                             ),
                                           }
@@ -849,7 +943,7 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                                     ),
                                   }))
                                 }
-                                className="min-h-[44px] w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body-sm px-gutter-sm focus:border-primary focus:ring-1 focus:ring-primary"
+                                className="min-h-[44px] w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body-sm uppercase px-gutter-sm focus:border-primary focus:ring-1 focus:ring-primary"
                               />
                             </label>
 

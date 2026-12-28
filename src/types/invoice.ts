@@ -10,7 +10,11 @@ export type ScreenId =
   | '05_paste_ai_result'
   | '06_verify_edit'
   | '07_invoice_preview'
-  | '08_export_share';
+  | '08_export_share'
+  | '11_bulk_entry'
+  | '12_records'
+  | '13_commission_invoice'
+  | '14_record_invoice';
 
 export interface TripRowRawValues {
   date?: string;
@@ -121,6 +125,7 @@ export interface InvoiceDraft {
   ownerNumber?: string;
   driverName?: string;
   driverNumber?: string;
+  totalWeightEnabled?: boolean;
   totalWeight?: string;
   weightPerTon?: string;
   /** Amounts & deductions */
@@ -142,6 +147,8 @@ export interface InvoiceDraft {
   haltingAmount: number;
   officeAdvanceInput?: string;
   officeAdvance: number;
+  totalOverrideInput?: string;
+  totalManuallyEdited?: boolean;
   /** Optional aliases mapped from flat AI schemas if provided */
   consignor?: string;
   consignee?: string;
@@ -239,6 +246,7 @@ export function createEmptyDraft(source: DraftSource = 'manual'): InvoiceDraft {
     ownerNumber: '',
     driverName: '',
     driverNumber: '',
+    totalWeightEnabled: false,
     totalWeight: '',
     weightPerTon: '',
     totalHireInput: '',
@@ -259,6 +267,8 @@ export function createEmptyDraft(source: DraftSource = 'manual'): InvoiceDraft {
     haltingAmount: 0,
     officeAdvanceInput: '',
     officeAdvance: 0,
+    totalOverrideInput: '',
+    totalManuallyEdited: false,
     showTripColumn: false,
     addGst: false,
     gst: {

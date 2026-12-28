@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { InvoiceSheet } from '../components/InvoiceSheet';
 import { CompanySettings, InvoiceDraft } from '../types/invoice';
@@ -19,6 +19,7 @@ interface ExportShareScreenProps {
   resolvedTheme: 'light' | 'dark';
   onOpenTheme: () => void;
   onBack: () => void;
+  onGoHome: () => void;
   onMarkExported: (format: 'pdf' | 'png', filename: string, sizeLabel: string, dataUrl?: string) => void;
   onRequestClear: () => void;
   onNavigateStep: (step: 1 | 2 | 3 | 4) => void;
@@ -30,6 +31,7 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
   resolvedTheme,
   onOpenTheme,
   onBack,
+  onGoHome,
   onMarkExported,
   onRequestClear,
   onNavigateStep,
@@ -37,10 +39,25 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
   const [format, setFormat] = useState<'pdf' | 'png'>(draft.lastExportFormat || 'pdf');
   const [generating, setGenerating] = useState(false);
   const [pngArtifact, setPngArtifact] = useState<GeneratedInvoicePng | null>(null);
+  const [hasExported, setHasExported] = useState(draft.status === 'exported');
   const [statusMessage, setStatusMessage] = useState<{
     kind: 'success' | 'error';
     text: string;
+    showHome?: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    const onAfterPrint = () => {
+      setHasExported(true);
+      setStatusMessage({
+        kind: 'success',
+        text: 'Invoice sent to print / PDF. Your saved invoice remains in Records.',
+        showHome: true,
+      });
+    };
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => window.removeEventListener('afterprint', onAfterPrint);
+  }, []);
 
   const activeFilename = getExportFilename(draft, format);
 
@@ -51,16 +68,20 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
       if (format === 'png') {
         const result = await generateInvoicePng(draft, companySettings);
         setPngArtifact(result);
+        setHasExported(true);
         onMarkExported('png', result.filename, result.sizeLabel, result.dataUrl);
         setStatusMessage({
           kind: 'success',
           text: `PNG generated (${result.sizeLabel}). Ready to share or download.`,
+          showHome: true,
         });
       } else {
+        setHasExported(true);
         onMarkExported('pdf', activeFilename, 'Print-ready A4');
         setStatusMessage({
           kind: 'success',
           text: 'PDF print view prepared. Select "Save as PDF" in the print dialog.',
+          showHome: true,
         });
         window.print();
       }
@@ -77,11 +98,13 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
   const handleDownload = async () => {
     setStatusMessage(null);
     if (format === 'pdf') {
+      setHasExported(true);
       onMarkExported('pdf', activeFilename, 'Print-ready A4');
       window.print();
       setStatusMessage({
         kind: 'success',
         text: 'Opened print dialog to save PDF.',
+        showHome: true,
       });
       return;
     }
@@ -90,10 +113,12 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
       const artifact = pngArtifact || (await generateInvoicePng(draft, companySettings));
       setPngArtifact(artifact);
       triggerDownload(artifact.dataUrl, artifact.filename);
+      setHasExported(true);
       onMarkExported('png', artifact.filename, artifact.sizeLabel, artifact.dataUrl);
       setStatusMessage({
         kind: 'success',
         text: `Downloaded ${artifact.filename}.`,
+        showHome: true,
       });
     } catch (err) {
       setStatusMessage({
@@ -198,14 +223,28 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
             role="status"
             className={
               statusMessage.kind === 'success'
-                ? 'rounded-lg border border-success bg-light-success-container dark:bg-dark-success-container p-gutter-md flex items-center gap-gutter-sm text-light-on-success-container dark:text-dark-on-success-container'
-                : 'rounded-lg border border-error bg-light-error-container dark:bg-dark-error-container p-gutter-md flex items-center gap-gutter-sm text-light-on-error-container dark:text-dark-on-error-container'
+                ? 'ssrl-sheet-enter rounded-lg border border-success bg-light-success-container dark:bg-dark-success-container p-gutter-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md text-light-on-success-container dark:text-dark-on-success-container'
+                : 'ssrl-sheet-enter rounded-lg border border-error bg-light-error-container dark:bg-dark-error-container p-gutter-lg flex items-center gap-gutter-sm text-light-on-error-container dark:text-dark-on-error-container'
             }
           >
-            <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
-              {statusMessage.kind === 'success' ? 'check_circle' : 'error'}
-            </span>
-            <span className="font-body text-body-sm">{statusMessage.text}</span>
+            <div className="flex items-center gap-gutter-sm min-w-0">
+              <span className="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">
+                {statusMessage.kind === 'success' ? 'check_circle' : 'error'}
+              </span>
+              <span className="font-body text-body-md">{statusMessage.text}</span>
+            </div>
+            {statusMessage.kind === 'success' && statusMessage.showHome && (
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="min-h-[44px] px-gutter-lg rounded bg-light-surface dark:bg-dark-surface border border-success text-light-on-surface dark:text-dark-on-surface font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs shrink-0 transition-transform duration-150 active:scale-[0.98]"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  home
+                </span>
+                <span>Back to Home</span>
+              </button>
+            )}
           </section>
         )}
 
@@ -301,7 +340,7 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
               type="button"
               disabled={generating}
               onClick={handleGenerate}
-              className="min-h-[44px] w-full rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-colors duration-state-change ease-state-change disabled:opacity-45"
+              className="min-h-[44px] w-full rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
             >
               <span data-design-text-token="label-lg">
                 {generating ? 'Generating…' : 'Generate file'}
@@ -451,11 +490,23 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
               If an attachment cannot be launched, download the file and use your system share sheet.
             </p>
 
-            <div className="pt-gutter-md md:pt-0 border-t border-light-outline-variant dark:border-dark-outline-variant md:border-t-0 flex justify-center">
+            <div className="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+              {hasExported && (
+                <button
+                  type="button"
+                  onClick={onGoHome}
+                  className="min-h-[44px] w-full px-gutter-lg rounded border border-primary bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-transform duration-150 active:scale-[0.98]"
+                >
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                    home
+                  </span>
+                  <span>Back to Home</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onRequestClear}
-                className="min-h-[44px] px-gutter-lg rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                className="min-h-[44px] w-full px-gutter-lg rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-150"
               >
                 Finish and clear draft
               </button>

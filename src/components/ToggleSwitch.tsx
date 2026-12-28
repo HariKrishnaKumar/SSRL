@@ -15,14 +15,14 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ checked, onChange, l
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-state-change ease-state-change ${
+        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-out active:scale-95 ${
           checked
             ? 'bg-primary'
             : 'bg-light-outline-variant dark:bg-dark-outline-variant'
         }`}
       >
         <span
-          className={`pointer-events-none inline-block h-5 w-5 translate-y-0.5 rounded-full bg-light-surface shadow-sm transition-transform duration-state-change ease-state-change ${
+          className={`pointer-events-none inline-block h-5 w-5 translate-y-0.5 rounded-full bg-light-surface shadow-sm transition-transform duration-200 ease-out ${
             checked ? 'translate-x-5' : 'translate-x-0.5'
           }`}
         />

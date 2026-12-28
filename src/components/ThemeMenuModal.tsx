@@ -35,7 +35,7 @@ export const ThemeMenuModal: React.FC<ThemeMenuModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-light-on-background/40 dark:bg-dark-background/70 z-30 flex items-end md:items-center justify-center md:p-page-margin print:hidden"
+      className="ssrl-fade-enter fixed inset-0 bg-light-on-background/40 dark:bg-dark-background/70 z-30 flex items-end md:items-center justify-center md:p-page-margin print:hidden"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -44,7 +44,7 @@ export const ThemeMenuModal: React.FC<ThemeMenuModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Theme menu"
-        className="w-full max-w-md rounded-t-lg md:rounded-lg border-t md:border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-xl shadow-xl flex flex-col gap-gutter-md"
+        className="ssrl-sheet-enter w-full max-w-md rounded-t-lg md:rounded-lg border-t md:border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-xl shadow-xl flex flex-col gap-gutter-md"
       >
         <div className="w-10 h-1 rounded-full bg-light-outline-variant dark:bg-dark-outline-variant mx-auto mb-gutter-xs md:hidden" />
         <h2

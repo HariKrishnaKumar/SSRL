@@ -20,7 +20,11 @@ import {
   saveThemeMode,
 } from './utils/storage';
 import { HomeScreen } from './screens/HomeScreen';
-import { ManualEntryScreen } from './screens/ManualEntryScreen';
+import { AddTripRecordScreen } from './screens/AddTripRecordScreen';
+import { BulkEntryScreen } from './screens/BulkEntryScreen';
+import { RecordsScreen } from './screens/RecordsScreen';
+import { CommissionInvoiceScreen } from './screens/CommissionInvoiceScreen';
+import { RecordInvoiceScreen } from './screens/RecordInvoiceScreen';
 import { UploadHandwrittenScreen } from './screens/UploadHandwrittenScreen';
 import { AiPromptHandoffScreen } from './screens/AiPromptHandoffScreen';
 import { PasteAiResultScreen } from './screens/PasteAiResultScreen';
@@ -30,6 +34,20 @@ import { ExportShareScreen } from './screens/ExportShareScreen';
 import { ThemeMenuModal } from './components/ThemeMenuModal';
 import { ClearDraftModal } from './components/ClearDraftModal';
 import { CompanySettingsModal } from './components/CompanySettingsModal';
+import {
+  PendingQueueItem,
+  SheetTripRecord,
+  sheetRecordToForm,
+} from './types/tripRecord';
+import {
+  expireOldQueueItems,
+  fetchSheetRows,
+  getLatestRecords,
+  loadCachedSheetRows,
+  loadOfflineQueue,
+  removePendingByQueueId,
+  submitAndVerifyTripRecord,
+} from './utils/sheets';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -47,6 +65,10 @@ function getInitialScreen(): ScreenId {
     '06_verify_edit',
     '07_invoice_preview',
     '08_export_share',
+    '11_bulk_entry',
+    '12_records',
+    '13_commission_invoice',
+    '14_record_invoice',
   ];
   return valid.includes(hash as ScreenId) ? (hash as ScreenId) : '01_home';
 }
@@ -68,7 +90,92 @@ export const App: React.FC = () => {
   const [clearOpen, setClearOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
+  // Google Sheet cached records & offline sync queue
+  const [allSheetRows, setAllSheetRows] = useState<SheetTripRecord[]>(() => loadCachedSheetRows().rows);
+  const [sheetUpdatedAt, setSheetUpdatedAt] = useState<string | null>(() => loadCachedSheetRows().updatedAt);
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const [sheetError, setSheetError] = useState('');
+  const [pendingQueue, setPendingQueue] = useState<PendingQueueItem[]>(() =>
+    expireOldQueueItems()
+  );
+  const [selectedRecordForPrint, setSelectedRecordForPrint] = useState<SheetTripRecord | null>(null);
+
   const saveTimerRef = useRef<number | null>(null);
+  const syncingQueueRef = useRef(false);
+
+  const latestRecords = React.useMemo(() => getLatestRecords(allSheetRows), [allSheetRows]);
+
+  const refreshQueueState = useCallback(() => {
+    setPendingQueue(loadOfflineQueue());
+  }, []);
+
+  const refreshSheet = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    setSheetLoading(true);
+    setSheetError('');
+    try {
+      const rows = await fetchSheetRows(true);
+      setAllSheetRows(rows);
+      setSheetUpdatedAt(new Date().toISOString());
+    } catch (err) {
+      setSheetError(err instanceof Error ? err.message : 'Failed to refresh Google Sheet.');
+    } finally {
+      setSheetLoading(false);
+    }
+  }, []);
+
+  const retryPendingQueue = useCallback(async () => {
+    if (syncingQueueRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const queue = expireOldQueueItems().filter((item) => (item.status || 'pending') === 'pending');
+    if (queue.length === 0) {
+      setPendingQueue(loadOfflineQueue());
+      return;
+    }
+
+    syncingQueueRef.current = true;
+    try {
+      for (const item of queue) {
+        const res = await submitAndVerifyTripRecord(item.payload);
+        if (res.status === 'synced' && res.rows) {
+          setAllSheetRows(res.rows);
+          setSheetUpdatedAt(new Date().toISOString());
+        }
+      }
+    } finally {
+      syncingQueueRef.current = false;
+      setPendingQueue(loadOfflineQueue());
+    }
+  }, []);
+
+  const handlePushQueueItem = useCallback(
+    async (item: PendingQueueItem, onStatus?: (msg: string) => void) => {
+      const res = await submitAndVerifyTripRecord(item.payload, onStatus);
+      if (res.status === 'synced' && res.rows) {
+        setAllSheetRows(res.rows);
+        setSheetUpdatedAt(new Date().toISOString());
+      }
+      setPendingQueue(loadOfflineQueue());
+      return res;
+    },
+    []
+  );
+
+  const handleRemoveQueueItem = useCallback((queueId: string) => {
+    setPendingQueue(removePendingByQueueId(queueId));
+  }, []);
+
+  // Load latest sheet rows in background on boot + retry pending queue when coming online
+  useEffect(() => {
+    refreshSheet();
+    retryPendingQueue();
+    const onOnline = () => {
+      refreshSheet();
+      retryPendingQueue();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [refreshSheet, retryPendingQueue]);
 
   // Sync URL hash for clean screen navigation & reload
   const navigate = useCallback((next: ScreenId) => {
@@ -173,11 +280,72 @@ export const App: React.FC = () => {
     setDraft((prev) => recalculateDraft(updater(prev)));
   }, []);
 
-  const handleStartManual = async () => {
-    const fresh = createEmptyDraft('manual');
-    await clearDraftStorage();
-    setDraft(fresh);
+  const handleStartManual = () => {
     navigate('02_manual_entry');
+  };
+
+  const handleStartTripInvoice = async () => {
+    if (!hasDraftContent(draft)) {
+      const fresh = createEmptyDraft('manual');
+      await clearDraftStorage();
+      setDraft(fresh);
+    }
+    navigate('06_verify_edit');
+  };
+
+  const handleLoadRecordIntoInvoice = (rec: SheetTripRecord) => {
+    const f = sheetRecordToForm(rec);
+    const fresh = createEmptyDraft('manual');
+    const dateParts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f.date);
+    const iso = dateParts ? `${dateParts[3]}-${dateParts[2]}-${dateParts[1]}` : fresh.invoiceDate;
+    const tripAmtNum = Number(f.tripAmount) || 0;
+    const mapped = recalculateDraft({
+      ...fresh,
+      invoiceDate: iso,
+      toLocation: f.to,
+      customerName: f.party,
+      ownerName: f.ownerName,
+      ownerNumber: f.ownerNumber,
+      driverName: f.driverName,
+      driverNumber: f.driverNumber,
+      totalWeightEnabled: f.totalWeightEnabled,
+      totalWeight: f.totalWeight,
+      weightPerTon: f.totalWeightPerTon,
+      totalHireInput: f.tripAmount,
+      haltingEnabled: f.haltingEnabled,
+      haltingDescription: f.haltingDescription,
+      haltingAmountInput: f.haltingAmount,
+      commissionInput: f.commission,
+      mamulEnabled: f.mamulEnabled,
+      mamulNote: f.mamulNote,
+      mamulAmountInput: f.mamulAmount,
+      advanceEnabled: f.advanceEnabled,
+      advanceInput: f.advanceAmount,
+      totalManuallyEdited: f.totalManuallyEdited,
+      totalOverrideInput: f.totalOverride,
+      vehicles: [
+        {
+          id: fresh.vehicles[0].id,
+          vehicleNumber: f.vehicle,
+          rows: [
+            {
+              id: fresh.vehicles[0].rows[0].id,
+              date: iso,
+              dateDisplay: f.date,
+              dateConfirmed: true,
+              particulars: f.to ? `BANGALORE to ${f.to}` : 'Trip',
+              trips: 1,
+              tripsInput: '1',
+              rate: tripAmtNum,
+              rateInput: f.tripAmount,
+              amount: tripAmtNum,
+            },
+          ],
+        },
+      ],
+    });
+    setDraft(mapped);
+    navigate('06_verify_edit');
   };
 
   const handleStartUpload = async () => {
@@ -235,7 +403,15 @@ export const App: React.FC = () => {
           resolvedTheme={resolvedTheme}
           onOpenTheme={() => setThemeOpen(true)}
           onStartManual={handleStartManual}
+          onStartTripInvoice={handleStartTripInvoice}
+          onStartBulkEntry={() => navigate('11_bulk_entry')}
+          onOpenRecords={() => navigate('12_records')}
+          onOpenCommission={() => navigate('13_commission_invoice')}
           onStartUpload={handleStartUpload}
+          pendingCount={pendingQueue.length}
+          pendingQueue={pendingQueue}
+          onPushQueueItem={handlePushQueueItem}
+          onRemoveQueueItem={handleRemoveQueueItem}
           savedDraft={savedDraft}
           onContinueDraft={handleContinueDraft}
           canInstall={Boolean(installPrompt)}
@@ -244,14 +420,121 @@ export const App: React.FC = () => {
       )}
 
       {screen === '02_manual_entry' && (
-        <ManualEntryScreen
-          draft={draft}
+        <AddTripRecordScreen
           resolvedTheme={resolvedTheme}
+          latestRecords={latestRecords}
+          sheetLoading={sheetLoading}
+          pendingCount={pendingQueue.length}
+          onRefreshSheet={refreshSheet}
+          onSheetUpdated={(rows) => {
+            setAllSheetRows(rows);
+            setSheetUpdatedAt(new Date().toISOString());
+          }}
+          onQueueChanged={refreshQueueState}
           onOpenTheme={() => setThemeOpen(true)}
           onBack={() => navigate('01_home')}
-          onChangeDraft={updateDraft}
-          onReview={() => navigate('06_verify_edit')}
-          onNavigateStep={handleNavigateStep}
+          onOpenCommissionView={() => navigate('13_commission_invoice')}
+          onOpenRecords={() => navigate('12_records')}
+          onOpenBulkEntry={() => navigate('11_bulk_entry')}
+        />
+      )}
+
+      {screen === '11_bulk_entry' && (
+        <BulkEntryScreen
+          resolvedTheme={resolvedTheme}
+          pendingCount={pendingQueue.length}
+          onSheetUpdated={(rows) => {
+            setAllSheetRows(rows);
+            setSheetUpdatedAt(new Date().toISOString());
+          }}
+          onQueueChanged={refreshQueueState}
+          onOpenTheme={() => setThemeOpen(true)}
+          onBack={() => navigate('01_home')}
+          onOpenRecords={() => navigate('12_records')}
+          onOpenCommission={() => navigate('13_commission_invoice')}
+        />
+      )}
+
+      {screen === '12_records' && (
+        <RecordsScreen
+          resolvedTheme={resolvedTheme}
+          latestRecords={latestRecords}
+          sheetLoading={sheetLoading}
+          sheetError={sheetError}
+          lastUpdated={sheetUpdatedAt}
+          pendingQueue={pendingQueue}
+          onRefreshSheet={refreshSheet}
+          onSheetUpdated={(rows) => {
+            setAllSheetRows(rows);
+            setSheetUpdatedAt(new Date().toISOString());
+          }}
+          onRetryPending={retryPendingQueue}
+          onQueueChanged={refreshQueueState}
+          onOpenTheme={() => setThemeOpen(true)}
+          onBack={() => navigate('01_home')}
+          onOpenCommission={() => navigate('13_commission_invoice')}
+          onPrintRecord={(rec) => {
+            setSelectedRecordForPrint(rec);
+            navigate('14_record_invoice');
+          }}
+          onLoadIntoInvoice={handleLoadRecordIntoInvoice}
+        />
+      )}
+
+      {screen === '14_record_invoice' && selectedRecordForPrint && (
+        <RecordInvoiceScreen
+          record={selectedRecordForPrint}
+          companySettings={companySettings}
+          resolvedTheme={resolvedTheme}
+          pendingCount={pendingQueue.length}
+          onOpenTheme={() => setThemeOpen(true)}
+          onBackToRecords={() => navigate('12_records')}
+          onGoHome={() => navigate('01_home')}
+          onSheetUpdated={(rows) => {
+            setAllSheetRows(rows);
+            setSheetUpdatedAt(new Date().toISOString());
+          }}
+          onQueueChanged={refreshQueueState}
+        />
+      )}
+
+      {screen === '14_record_invoice' && !selectedRecordForPrint && (
+        <RecordsScreen
+          resolvedTheme={resolvedTheme}
+          latestRecords={latestRecords}
+          sheetLoading={sheetLoading}
+          sheetError={sheetError}
+          lastUpdated={sheetUpdatedAt}
+          pendingQueue={pendingQueue}
+          onRefreshSheet={refreshSheet}
+          onSheetUpdated={(rows) => {
+            setAllSheetRows(rows);
+            setSheetUpdatedAt(new Date().toISOString());
+          }}
+          onRetryPending={retryPendingQueue}
+          onQueueChanged={refreshQueueState}
+          onOpenTheme={() => setThemeOpen(true)}
+          onBack={() => navigate('01_home')}
+          onOpenCommission={() => navigate('13_commission_invoice')}
+          onPrintRecord={(rec) => {
+            setSelectedRecordForPrint(rec);
+            navigate('14_record_invoice');
+          }}
+          onLoadIntoInvoice={handleLoadRecordIntoInvoice}
+        />
+      )}
+
+      {screen === '13_commission_invoice' && (
+        <CommissionInvoiceScreen
+          resolvedTheme={resolvedTheme}
+          latestRecords={latestRecords}
+          sheetLoading={sheetLoading}
+          pendingCount={pendingQueue.length}
+          onRefreshSheet={refreshSheet}
+          onOpenTheme={() => setThemeOpen(true)}
+          onBack={() => navigate('01_home')}
+          onOpenRecords={() => navigate('12_records')}
+          onOpenAddRecord={() => navigate('02_manual_entry')}
         />
       )}
 
@@ -376,6 +659,7 @@ export const App: React.FC = () => {
           resolvedTheme={resolvedTheme}
           onOpenTheme={() => setThemeOpen(true)}
           onBack={() => navigate('07_invoice_preview')}
+          onGoHome={() => navigate('01_home')}
           onMarkExported={(format, filename, sizeLabel, dataUrl) =>
             updateDraft((prev) => {
               const id = prev.instanceId || prev.id;
@@ -406,6 +690,10 @@ export const App: React.FC = () => {
       <CompanySettingsModal
         open={settingsOpen}
         settings={companySettings}
+        pendingQueue={pendingQueue}
+        onPushQueueItem={handlePushQueueItem}
+        onRemoveQueueItem={handleRemoveQueueItem}
+        onTestSynced={refreshSheet}
         onSave={(next) => {
           setCompanySettings(next);
           saveCompanySettings(next);

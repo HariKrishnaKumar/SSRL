@@ -27,11 +27,17 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
   const halfAmt = round2(draft.taxAmount / 2);
   const primaryVehicle = draft.vehicles[0]?.vehicleNumber || '-';
 
+  const upper = (value?: string) => {
+    const t = (value || '').trim();
+    if (!t) return '-';
+    return t.toLowerCase() === 'nil' ? 'nil' : t.toUpperCase();
+  };
+
   const fieldCell = (label: string, value?: string) => (
     <div className="flex flex-col gap-0.5 min-w-0">
       <span className="font-label text-label-sm text-[#000000]">{label}</span>
       <span className="font-body text-body-sm font-medium text-[#000000] break-words">
-        {value?.trim() ? value : '-'}
+        {upper(value)}
       </span>
     </div>
   );
@@ -137,8 +143,12 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
             {fieldCell('Driver Number', draft.driverNumber)}
           </div>
           <div className="flex flex-col gap-gutter-sm">
-            {fieldCell('Total Weight', draft.totalWeight)}
-            {fieldCell('Total Weight per Ton', draft.weightPerTon)}
+            {draft.totalWeightEnabled &&
+              fieldCell('Total Weight', draft.totalWeight?.trim() ? draft.totalWeight : 'nil')}
+            {fieldCell(
+              'Total Weight per Ton',
+              draft.weightPerTon?.trim() ? draft.weightPerTon : 'nil'
+            )}
           </div>
         </div>
       </div>
@@ -149,7 +159,7 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
         return (
           <div key={veh.id} className="relative z-10 flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-[#000000] font-semibold break-words">
-              Vehicle: {veh.vehicleNumber || '-'}
+              Vehicle: {veh.vehicleNumber ? veh.vehicleNumber.toUpperCase() : '-'}
             </span>
             <div className="w-full overflow-x-auto print:overflow-visible rounded border border-light-outline-variant bg-transparent">
               <table className="w-full min-w-0 border-collapse text-left bg-transparent">
@@ -205,7 +215,7 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
                         {row.dateDisplay}
                       </td>
                       <td className="py-1.5 px-1 md:py-gutter-xs md:px-gutter-sm font-body text-[10px] md:text-body-sm text-[#000000] break-words align-top">
-                        {row.particulars || '-'}
+                        {row.particulars?.trim() ? row.particulars.toUpperCase() : '-'}
                       </td>
                       {draft.showTripColumn && (
                         <td className="py-1.5 px-1 md:py-gutter-xs md:px-gutter-sm font-body text-[10px] md:text-body-sm text-[#000000] text-right tabular-nums whitespace-nowrap align-top">
@@ -280,9 +290,23 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
       {/* Totals Block */}
       <div className="relative z-10 pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs font-body text-body-sm text-[#000000]">
         <div className="flex items-center justify-between">
-          <span>Total Hire</span>
-          <span className="tabular-nums font-medium">{formatINR(draft.totalHire)}</span>
+          <span>Total Trips</span>
+          <span className="tabular-nums font-medium">{draft.totalTrips}</span>
         </div>
+
+        <div className="flex items-center justify-between">
+          <span>Subtotal</span>
+          <span className="tabular-nums font-medium">{formatINR(draft.subtotal)}</span>
+        </div>
+
+        {draft.haltingEnabled && (
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="break-words">{draft.haltingDescription?.trim() ? draft.haltingDescription.trim().toUpperCase() : ''}</span>
+            <span className="tabular-nums font-medium whitespace-nowrap">
+              + {formatINR(draft.haltingAmount)}
+            </span>
+          </div>
+        )}
 
         {draft.advanceEnabled && (
           <div className="flex items-center justify-between">
@@ -304,19 +328,10 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
         {draft.mamulEnabled && (
           <div className="flex items-center justify-between gap-gutter-sm">
             <span className="break-words">
-              Mamul{draft.mamulNote?.trim() ? ` (${draft.mamulNote.trim()})` : ''}
+              Mamul{draft.mamulNote?.trim() ? ` (${draft.mamulNote.trim().toUpperCase()})` : ''}
             </span>
             <span className="tabular-nums font-medium whitespace-nowrap">
               - {formatINR(draft.mamulAmount)}
-            </span>
-          </div>
-        )}
-
-        {draft.haltingEnabled && (
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <span className="break-words">{draft.haltingDescription?.trim() || ''}</span>
-            <span className="tabular-nums font-medium whitespace-nowrap">
-              + {formatINR(draft.haltingAmount)}
             </span>
           </div>
         )}

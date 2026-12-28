@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S.S.S.R.L Invoice Generator — How Each Module Works</title>
+  <style>
+    :root {
+      --primary: #0D9F8E;
+      --primary-hover: #0B8C7D;
+      --primary-soft: #D8F5F0;
+      --primary-ink: #043D36;
+      --bg: #F3F6FA;
+      --surface: #FFFFFF;
+      --surface-alt: #F8FAFC;
+      --border: #CBD5E1;
+      --text: #111923;
+      --muted: #475569;
+      --warn-bg: #FEF3DC;
+      --warn-ink: #6B4400;
+      --ok-bg: #E2F7EE;
+      --ok-ink: #0B4F38;
+      --err-bg: #FDECEC;
+      --err-ink: #7F1D1D;
+      --mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    html.dark {
+      --primary-soft: #0A3A35;
+      --primary-ink: #76EFE0;
+      --bg: #0B1117;
+      --surface: #111C25;
+      --surface-alt: #16232E;
+      --border: #243444;
+      --text: #E6EDF3;
+      --muted: #94A3B8;
+      --warn-bg: #3B2B10;
+      --warn-ink: #F8D794;
+      --ok-bg: #113328;
+      --ok-ink: #7BE0BA;
+      --err-bg: #3E181B;
+      --err-ink: #F5A3A3;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #032622;
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.2;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input.search {
+      min-height: 38px;
+      min-width: 220px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 13px;
+    }
+    button.btn {
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #032622;
+    }
+    button.btn:hover { opacity: 0.92; }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .intro {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .intro h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+    .intro p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .toc a {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-ink);
+      background: var(--primary-soft);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .formula-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .formula-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .formula-box small {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .formula-box code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    section.module {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      scroll-margin-top: 80px;
+    }
+    .module-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .module-head h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+    .pill.route {
+      background: var(--primary-soft);
+      border-color: transparent;
+      color: var(--primary-ink);
+      font-weight: 600;
+    }
+
+    .module ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 14px;
+    }
+    .module li { margin-bottom: 5px; }
+    .module p {
+      margin: 8px 0;
+      font-size: 14px;
+    }
+
+    .subgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .mini-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .mini-card strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .badge.err { background: var(--err-bg); color: var(--err-ink); }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+    }
+
+    .checklist label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .checklist input[type="checkbox"] {
+      margin-top: 4px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+    }
+
+    .hidden { display: none !important; }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 16px;
+    }
+
+    @media print {
+      header.topbar, .toc { display: none !important; }
+      body { background: #fff; color: #000; }
+      section.module, .intro {
+        break-inside: avoid;
+        border-color: #cbd5e1;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">SSRL</div>
+        <div>
+          <h1>S.S.S.R.L Invoice Generator — Module Guide</h1>
+          <span>Expected behavior, rules, formulas, and sync logic for every module</span>
+        </div>
+      </div>
+      <div class="actions">
+        <input id="searchBox" class="search" type="search" placeholder="Filter modules (e.g. halting, sync, pdf)..." />
+        <button id="themeBtn" class="btn" type="button">Dark mode</button>
+        <button class="btn btn-primary" type="button" onclick="window.print()">Print / PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h2>System Overview</h2>
+      <p>
+        <strong>S.S.S.R.L Invoice Generator</strong> is a static, offline-ready Progressive Web App (PWA) hosted on GitHub Pages.
+        It has <strong>no backend server, no Google sign-in, and no Google Cloud API key</strong>. It reads trip records from a public Google Sheet CSV URL and writes new/correction rows through a Google Form <code>formResponse</code> POST. Drafts and pending sync items live locally in the browser (IndexedDB / <code>localStorage</code>).
+      </p>
+
+      <div class="formula-bar">
+        <div class="formula-box">
+          <small>Balance Formula</small>
+          <code>Balance = Trip Amount + Halting − Advance</code>
+        </div>
+        <div class="formula-box">
+          <small>Total Formula (Editable)</small>
+          <code>Total = Balance − Commission − Mamul</code>
+        </div>
+        <div class="formula-box">
+          <small>Invoice Number Rule</small>
+          <code>SSRL + Last 4 Digits + DDMMYY (-2, -3...)</code>
+        </div>
+        <div class="formula-box">
+          <small>Fixed Origin</small>
+          <code>From = "BANGALORE" (never stored)</code>
+        </div>
+      </div>
+
+      <nav class="toc" aria-label="Module index">
+        <a href="#mod-config">1. Config</a>
+        <a href="#mod-home">2. Home</a>
+        <a href="#mod-sheets">3. Sheets Sync</a>
+        <a href="#mod-add">4. Add Trip Record</a>
+        <a href="#mod-bulk">5. Bulk Entry</a>
+        <a href="#mod-records">6. Records &amp; Edit</a>
+        <a href="#mod-commission">7. Commission View</a>
+        <a href="#mod-upload">8. Upload &amp; AI Flow</a>
+        <a href="#mod-verify">9. Trip Invoice Verify</a>
+        <a href="#mod-preview">10. Preview, Zoom &amp; PDF</a>
+        <a href="#mod-pending">11. Pending Push &amp; Settings</a>
+        <a href="#mod-pwa">12. Theme, Storage &amp; PWA</a>
+        <a href="#mod-checks">13. Test Checklist</a>
+      </nav>
+    </div>
+
+    <div class="grid" id="modules">
+      <!-- 1. Config -->
+      <section class="module" id="mod-config" data-keywords="config sheet_id form_id entry_ids responses_tab csv">
+        <div class="module-head">
+          <h3>1. Configuration Module</h3>
+          <div class="pills">
+            <span class="pill">public/config.js</span>
+            <span class="pill">src/utils/config.ts</span>
+          </div>
+        </div>
+        <ul>
+          <li>Holds <code>window.SSRL_CONFIG</code>: <code>SHEET_ID</code>, <code>RESPONSES_TAB</code> (<code>"Form Responses 1"</code>), <code>FORM_ID</code>, and all 18 Google Form <code>ENTRY_IDS</code>.</li>
+          <li>Loaded directly via <code>&lt;script src="./config.js"&gt;</code> in <code>index.html</code> so values can be updated even after building (in <code>dist/config.js</code>) without recompiling.</li>
+          <li>Builds the CSV read URL with a cache-busting timestamp parameter (<code>&amp;_=&lt;current timestamp&gt;</code>) so Google never serves stale cached data during confirmation checks.</li>
+          <li>Builds the Form POST write URL: <code>https://docs.google.com/forms/d/e/{FORM_ID}/formResponse</code>.</li>
+          <li>Precached by the Service Worker (<code>public/sw.js</code>) for offline boot.</li>
+        </ul>
+      </section>
+
+      <!-- 2. Home -->
+      <section class="module" id="mod-home" data-keywords="home start navigation buttons commission trip bulk records draft install">
+        <div class="module-head">
+          <h3>2. Home Screen Module</h3>
+          <div class="pills">
+            <span class="pill route">#01_home</span>
+            <span class="pill">src/screens/HomeScreen.tsx</span>
+          </div>
+        </div>
+        <div class="subgrid">
+          <div class="mini-card">
+            <strong>Commission invoice (main)</strong>
+            Opens Add Trip Record (<code>#02_manual_entry</code>) with quick links to the Commission Invoice View and Bulk Entry.
+          </div>
+          <div class="mini-card">
+            <strong>Trip invoice (main)</strong>
+            Opens the Verify &amp; Edit screen (<code>#06_verify_edit</code>) to build, preview, and export/print a formatted trip invoice.
+          </div>
+          <div class="mini-card">
+            <strong>Bulk entry</strong>
+            Opens the multi-row scrolling screen (<code>#11_bulk_entry</code>) to enter and save multiple trips together.
+          </div>
+          <div class="mini-card">
+            <strong>Records (with pending badge)</strong>
+            Opens saved Google Sheet records (<code>#12_records</code>) with search, filters, sorting, and Correction editing.
+          </div>
+          <div class="mini-card">
+            <strong>Upload handwritten invoice</strong>
+            Preserved photo-to-AI prompt handoff flow (<code>#03</code> → <code>#04</code> → <code>#05</code> → <code>#06</code>).
+          </div>
+          <div class="mini-card">
+            <strong>Continue saved draft</strong>
+            Shown only when an active local invoice draft exists. Restores the draft with its own source and image.
+          </div>
+        </div>
+        <p>Also renders the <strong>Pending records</strong> manual push section whenever items exist in the offline queue (or right after a successful push so the user sees the green tick), plus the <strong>Install app</strong> button when allowed by the browser.</p>
+      </section>
+
+      <!-- 3. Sheets Sync -->
+      <section class="module" id="mod-sheets" data-keywords="google sheets csv parser formResponse no-cors polling recordId sync offline">
+        <div class="module-head">
+          <h3>3. Google Sheets Sync &amp; CSV Module</h3>
+          <div class="pills">
+            <span class="pill">src/utils/sheets.ts</span>
+            <span class="pill">src/types/tripRecord.ts</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>Reading CSV:</strong> Fetches Google Sheet CSV with no sign-in. Uses a proper RFC 4180 CSV parser supporting quoted fields, escaped quotes (<code>""</code>), and commas/newlines inside quotes.</li>
+          <li><strong>Column mapping:</strong> Skips column 0 (Google Form's Timestamp) when mapping fields; uses timestamp strictly to determine the newest version of each <code>Record ID</code> (with row index tie-breaking).</li>
+          <li><strong>Caching:</strong> Saves the last successful read in <code>localStorage</code>. Displays cached rows immediately on open, then refreshes in the background, on manual Refresh, and every 60 seconds while Records/Commission screens are open.</li>
+          <li><strong>Writing rows:</strong> Submits POST to Google Form <code>formResponse</code> using <code>mode: "no-cors"</code>. Because <code>no-cors</code> gives no response body, confirmation is done by re-reading the sheet.</li>
+          <li><strong>Confirmation polling:</strong> Uses cache-busting <code>&amp;_=&lt;timestamp&gt;</code> and compares <code>Record ID</code> <strong>exact, trimmed, case-sensitive</strong>. Polls every <strong>3 seconds for up to 30 seconds</strong>. For <code>Correction</code> rows, confirms the matching row count increased compared to before submit.</li>
+          <li><strong>Failure reporting:</strong> If the sheet read itself fails, reports <code>"Could not read sheet (...)"</code> instead of staying Pending. If no row appears after 30 seconds, marks it <strong>Failed</strong> with the reason and keeps it in the queue.</li>
+          <li><strong>24-hour expiry:</strong> On app load, any queued <code>pending</code> item older than 24 hours is automatically marked <code>failed</code> so it does not retry forever.</li>
+        </ul>
+        <div class="status-row">
+          <span class="badge warn">Sending → Spinner</span>
+          <span class="badge ok">Confirmed in Sheet → Animated Green Tick ("Synced")</span>
+          <span class="badge err">Read Error / 30s Timeout → Animated Red Cross ("Failed") + Retry</span>
+        </div>
+      </section>
+
+      <!-- 4. Add Trip Record -->
+      <section class="module" id="mod-add" data-keywords="manual entry add trip record required optional nil vehicle summary toggle halting mamul advance weight">
+        <div class="module-head">
+          <h3>4. Add Trip Record Module</h3>
+          <div class="pills">
+            <span class="pill route">#02_manual_entry</span>
+            <span class="pill">src/screens/AddTripRecordScreen.tsx</span>
+            <span class="pill">src/components/TripRecordFormCards.tsx</span>
+          </div>
+        </div>
+        <p>Organized into 4 clean cards:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Card</th>
+              <th>Fields &amp; Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Trip details</strong></td>
+              <td><code>Date</code> (defaults to today, DD/MM/YYYY), <code>Vehicle Number</code>, <code>Party</code>, <code>From</code> (fixed <code>"BANGALORE"</code>), <code>To</code> (optional). As Vehicle Number is typed, shows a live <strong>History Summary Card</strong> (record count, sum of Total, last trip date) matching vehicle numbers ignoring spaces and case.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Owner and Driver</strong></td>
+              <td>3 columns on desktop, 1 on phones:<br/>
+              • Col 1: <code>Owner Name</code>, <code>Owner Number</code><br/>
+              • Col 2: <code>Driver Name</code>, <code>Driver Number</code><br/>
+              • Col 3: <code>Total Weight</code> <strong>toggle</strong> (off by default; hides input &amp; saves <code>"nil"</code> when off; shows <code>"nil"</code> if on &amp; blank) + <code>Total Weight per Ton</code> (<strong>always visible</strong>, no toggle, saves <code>"nil"</code> if blank).</td>
+            </tr>
+            <tr>
+              <td><strong>3. Amounts</strong></td>
+              <td><code>Trip Amount</code> (required), <code>Commission</code> (required), <code>Halting</code> toggle (when on: required amount + optional description), <code>Mamul</code> toggle (note + amount), <code>Advance</code> toggle (amount), <code>Balance</code> (read-only: Trip + Halting − Advance), <code>Total</code> (calculated: Balance − Commission − Mamul, <strong>stays editable</strong> with a Reset link).</td>
+            </tr>
+            <tr>
+              <td><strong>4. Save action</strong></td>
+              <td>Disabled while saving to prevent double submits. Validates required fields inline before submitting with a fresh <code>Record ID</code> (timestamp + random) and <code>Action = "New"</code>. Shows animated sync feedback.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 5. Bulk Entry -->
+      <section class="module" id="mod-bulk" data-keywords="bulk entry multiple rows save all add remove per row sync">
+        <div class="module-head">
+          <h3>5. Bulk Entry Module</h3>
+          <div class="pills">
+            <span class="pill route">#11_bulk_entry</span>
+            <span class="pill">src/screens/BulkEntryScreen.tsx</span>
+          </div>
+        </div>
+        <ul>
+          <li>Single vertically scrolling screen where each row card shares the exact same fields, toggles, validation, and calculations as Add Trip Record (via <code>TripRecordFormCards</code>).</li>
+          <li>Supports adding and removing rows freely.</li>
+          <li><strong>Save all</strong> validates unsynced rows, locks the button while saving, and submits each row sequentially as a <code>New</code> record with its own unique <code>Record ID</code>.</li>
+          <li>Displays live sync status (spinner / green tick / red cross + Retry) independently on <strong>each row</strong>.</li>
+        </ul>
+      </section>
+
+      <!-- 6. Records & Edit -->
+      <section class="module" id="mod-records" data-keywords="records search filter date range last n days custom range sort correction edit">
+        <div class="module-head">
+          <h3>6. Records &amp; Correction Editing Module</h3>
+          <div class="pills">
+            <span class="pill route">#12_records</span>
+            <span class="pill">src/screens/RecordsScreen.tsx</span>
+          </div>
+        </div>
+        <ul>
+          <li>Shows only the <strong>latest version</strong> of each <code>Record ID</code> (newest timestamp wins). Auto-refreshes every 60 seconds while open, plus manual <strong>Refresh</strong> button.</li>
+          <li><strong>Search:</strong> Vehicle, Party, From (<code>BANGALORE</code>), To, Owner Name, Driver Name, Record ID.</li>
+          <li><strong>Filters:</strong> Date range (<code>All dates</code>, <code>Last N days</code>, or <code>Custom range</code> in DD/MM/YYYY), Vehicle dropdown/text, Min Total, Max Total.</li>
+          <li><strong>Sort:</strong> Date, Vehicle, Party, or Total (ascending / descending).</li>
+          <li>Displays matching record count and sum of their <code>Total</code>. Responsive layout: <strong>cards on phones</strong>, <strong>table on desktop</strong>.</li>
+          <li><strong>Correction flow:</strong> Tapping any row opens an Edit dialog with all fields editable (including Date &amp; Vehicle). Saving submits a <strong>new row</strong> with the <strong>same <code>Record ID</code></strong> and <code>Action = "Correction"</code>. Original rows in Google Sheets are never altered.</li>
+          <li>Includes <strong>Open in Trip Invoice</strong> to populate a formatted trip invoice directly from any saved record.</li>
+        </ul>
+      </section>
+
+      <!-- 7. Commission View -->
+      <section class="module" id="mod-commission" data-keywords="commission invoice view dropdown vehicle last 5 last 10 last n all print pdf">
+        <div class="module-head">
+          <h3>7. Commission Invoice View Module</h3>
+          <div class="pills">
+            <span class="pill route">#13_commission_invoice</span>
+            <span class="pill">src/screens/CommissionInvoiceScreen.tsx</span>
+          </div>
+        </div>
+        <ul>
+          <li>Pick a vehicle from the dropdown of unique vehicles in the sheet, or type a vehicle number (matching ignores spaces and case).</li>
+          <li>Limit selector: <strong>All trips</strong>, <strong>Last 5 trips</strong>, <strong>Last 10 trips</strong>, or <strong>Last N trips</strong> (sorted newest first).</li>
+          <li>Date filter: <strong>All dates</strong>, <strong>Last N days</strong>, or <strong>Custom range</strong> (DD/MM/YYYY).</li>
+          <li>Displays a printable commission statement with watermark and totals for Trip Amount, Halting, Advance, Balance, Commission, Mamul, and Total.</li>
+        </ul>
+      </section>
+
+      <!-- 8. Upload & AI -->
+      <section class="module" id="mod-upload" data-keywords="upload handwritten photo ai prompt handoff paste json source isolation">
+        <div class="module-head">
+          <h3>8. Handwritten Upload &amp; AI Handoff Modules</h3>
+          <div class="pills">
+            <span class="pill route">#03_upload_handwritten_invoice</span>
+            <span class="pill route">#04_ai_prompt_handoff</span>
+            <span class="pill route">#05_paste_ai_result</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>Upload:</strong> Select or photograph a handwritten invoice and preview it locally (nothing is sent to any server).</li>
+          <li><strong>AI Prompt Handoff:</strong> Displays the structured extraction prompt in a monospace block (Source Code Pro) with a one-click Copy button.</li>
+          <li><strong>Paste AI Result:</strong> Parses pasted JSON/text into the invoice draft; preserves pasted text and shows an error if parsing fails.</li>
+          <li><strong>Image isolation rule:</strong> Tracks <code>source</code> (<code>manual | upload | ai</code>) and <code>sourceOrigin</code> (<code>manual | upload</code>) per draft. Uploaded images only appear on Verify &amp; Edit for drafts that started from Upload — never leaking into manual invoices.</li>
+        </ul>
+      </section>
+
+      <!-- 9. Trip Invoice Verify -->
+      <section class="module" id="mod-verify" data-keywords="verify edit trip invoice owner driver 3 column halting weight toggle live preview">
+        <div class="module-head">
+          <h3>9. Trip Invoice Verify &amp; Edit Module</h3>
+          <div class="pills">
+            <span class="pill route">#06_verify_edit</span>
+            <span class="pill">src/screens/VerifyEditScreen.tsx</span>
+          </div>
+        </div>
+        <ul>
+          <li>Grouped into 4 clean cards: <strong>Trip details</strong>, <strong>Owner and driver</strong> (3 columns on desktop), <strong>Amounts</strong>, and <strong>Trip table</strong> (add/remove rows, vehicle subtotal).</li>
+          <li><strong>Total Weight</strong> sits behind a toggle (off by default); <strong>Total Weight per Ton</strong> is always visible (no toggle).</li>
+          <li><strong>Halting</strong> toggle off by default; when on, Halting Amount is required (inline validation blocks continuing if empty/invalid) and Halting Description is optional.</li>
+          <li><strong>Advance</strong> and <strong>Mamul</strong> toggles hide/show their inputs without leaving empty gaps.</li>
+          <li><strong>Total Rs.</strong> is auto-calculated from <code>Balance − Commission − Mamul</code> and stays editable with a <strong>Reset</strong> button when overridden.</li>
+          <li>On desktop, shows a sticky live <code>InvoiceSheet</code> preview on the right (plus source image if draft came from upload). On mobile/tablet, shows a sticky bottom bar with live Total and Continue button.</li>
+        </ul>
+      </section>
+
+      <!-- 10. Invoice Preview, Zoom & PDF -->
+      <section class="module" id="mod-preview" data-keywords="invoice preview zoom print pdf export png share watermark header footer">
+        <div class="module-head">
+          <h3>10. Invoice Preview, Zoom, Export &amp; Print/PDF Modules</h3>
+          <div class="pills">
+            <span class="pill route">#07_invoice_preview</span>
+            <span class="pill route">#08_export_share</span>
+            <span class="pill">src/components/InvoiceSheet.tsx</span>
+            <span class="pill">src/utils/exportInvoice.ts</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>Header:</strong> <code>icons/ssrl_logo.webp</code> on left, <code>SRI SHIVASHAKTHI ROADLINES</code>, tagline, full Yeshwanthpur address, service line, editable mobile number. Right side: <code>INVOICE FOR TRIP STATEMENT</code>, uppercase auto-generated invoice number (<code>SSRL</code> + last 4 vehicle digits + <code>DDMMYY</code>, frozen once exported, <code>-2</code>/<code>-3</code> suffix on duplicates), and DD/MM/YYYY date.</li>
+          <li><strong>Body:</strong> Party &amp; Owner details box (3 columns: Owner / Driver / Weight — <code>Total Weight</code> shown only when toggle on, <code>Total Weight per Ton</code> always shown, <code>"nil"</code> if empty), trip table, then totals order: <code>Total Trips</code>, <code>Subtotal</code>, <code>Halting</code> (if on), <code>Advance</code> (if on), <code>Balance</code>, <code>Commission</code>, <code>Mamul</code> (if on), and <code>Total</code>.</li>
+          <li><strong>Footer:</strong> <em>"We are Specialist in : Vegetable Express"</em> (centred, bold italic), <code>Thanking</code> left, <code>For S.S.S.R.L.</code> right, and the N.B. box.</li>
+          <li><strong>Watermark &amp; contrast:</strong> Centered <code>icons/god_watermark.png</code> at soft opacity (~10%) behind all content. Box backgrounds are transparent with borders preserved; all invoice text is pure black (<code>#000000</code>).</li>
+          <li><strong>Mobile layout:</strong> Stacked header with natural wrapping and compact table so the entire invoice fits on 360px/390px screens with zero overlap or horizontal overflow. Desktop layout stays side-by-side.</li>
+          <li><strong>Zoom button (+):</strong> Placed directly after the Theme button in the top bar. Display-only scaling centered in the viewport (+15% per click up to 220% with a Reset pill). Never alters invoice dimensions, saved data, or print/PDF output.</li>
+          <li><strong>Export &amp; Print:</strong> Print/Save as PDF hides all navigation/buttons via print styles and keeps watermark + black text. Also supports offline HTML5 Canvas PNG export, plain-text Copy, and device Web Share sheet.</li>
+        </ul>
+      </section>
+
+      <!-- 11. Pending Records & Settings -->
+      <section class="module" id="mod-pending" data-keywords="pending records push all pending push retry remove confirm settings diagnostics test sync">
+        <div class="module-head">
+          <h3>11. Pending Records Manual Push &amp; Settings Diagnostics</h3>
+          <div class="pills">
+            <span class="pill">src/components/PendingRecordsSection.tsx</span>
+            <span class="pill">src/components/CompanySettingsModal.tsx</span>
+            <span class="pill">src/components/SyncFeedback.tsx</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>Pending records list</strong> appears on both the <strong>Home screen</strong> and inside <strong>Settings</strong>. Shows each queued item's Vehicle, Date, <code>Record ID</code>, status (<code>Pending</code>/<code>Failed</code>), and exact reason.</li>
+          <li><strong>Push all pending:</strong> Sends queued records one after another sequentially and shows live progress (e.g., <code>"Pushing 3 of 7"</code>).</li>
+          <li><strong>Per-row Push / Retry:</strong> Sends only that single record. Shows spinner while pushing, animated green tick when confirmed in <code>Form Responses 1</code>, or animated red cross with exact reason and <strong>Retry</strong> on failure.</li>
+          <li><strong>No silent background retry after failure:</strong> Records that fail a push stay marked <code>failed</code> so background auto-retry skips them unless the user presses <strong>Retry</strong>.</li>
+          <li><strong>Remove with confirmation:</strong> Clicking <strong>Remove</strong> shows an inline confirmation (<code>"Yes, remove"</code> / <code>"Cancel"</code>) and removes only from the local queue without touching the Google Sheet.</li>
+          <li><strong>Live header badge:</strong> The <code>Records</code> badge count in the top bar updates immediately as records are pushed or removed.</li>
+          <li><strong>Settings Diagnostics — Test sync:</strong> Submits one diagnostic row with a <code>TEST-...</code> Record ID (without adding it to the offline queue), polls the sheet, and displays either <code>Synced</code> or the exact failure reason along with the <code>TEST-...</code> ID so you can locate it in the sheet.</li>
+          <li><strong>Editable company details:</strong> Company name, subtitle, address, service line, and mobile number can be edited in Settings (or reset to defaults).</li>
+        </ul>
+      </section>
+
+      <!-- 12. Theme, Storage & PWA -->
+      <section class="module" id="mod-pwa" data-keywords="theme light dark system indexeddb localstorage pwa manifest service worker offline">
+        <div class="module-head">
+          <h3>12. Theme, Local Storage &amp; PWA Module</h3>
+          <div class="pills">
+            <span class="pill route">#09_theme_menu</span>
+            <span class="pill">src/utils/storage.ts</span>
+            <span class="pill">public/sw.js</span>
+            <span class="pill">public/manifest.webmanifest</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>Theme menu:</strong> Switches <code>Light</code>, <code>Dark</code>, or <code>System</code> and persists choice in <code>localStorage</code>.</li>
+          <li><strong>Local persistence:</strong> Saves active invoice draft in IndexedDB with <code>localStorage</code> fallback. Stores company settings, used invoice numbers, cached sheet rows, and offline queue locally.</li>
+          <li><strong>Clear draft confirmation:</strong> Confirms before wiping the active draft and resetting to Home.</li>
+          <li><strong>Installable PWA:</strong> Manifest uses name <code>"S.S.S.R.L Invoice Generator"</code>, short name <code>"S.S.S.R.L"</code>, relative <code>./</code> start URL for GitHub Pages, real 192px / 512px / maskable PNG icons, and offline Service Worker precaching app shell, fonts, logo, watermark, and <code>config.js</code>.</li>
+        </ul>
+      </section>
+
+      <!-- 13. Verification Checklist -->
+      <section class="module" id="mod-checks" data-keywords="test checklist verify offline pdf mobile toggle">
+        <div class="module-head">
+          <h3>13. Quick Verification Checklist</h3>
+          <div class="pills">
+            <span class="pill">Interactive</span>
+          </div>
+        </div>
+        <div class="checklist">
+          <label><input type="checkbox" /> Run <strong>Settings → Test sync</strong>; confirm the <code>TEST-...</code> row appears in <code>Form Responses 1</code> and the animated green tick shows.</label>
+          <label><input type="checkbox" /> Save a trip record with optional fields blank; confirm empty optional fields save as <code>"nil"</code>.</label>
+          <label><input type="checkbox" /> Edit a record's Date and Vehicle; confirm a new <code>Correction</code> row is added with the same <code>Record ID</code> and Records shows only the latest version.</label>
+          <label><input type="checkbox" /> Bulk-enter 3 trips on different dates and vehicles; confirm all 3 save with individual per-row ticks.</label>
+          <label><input type="checkbox" /> Toggle <strong>Total Weight</strong> off and on; verify input &amp; invoice line hide/show while <strong>Total Weight per Ton</strong> always stays visible (<code>"nil"</code> if empty).</label>
+          <label><input type="checkbox" /> Toggle <strong>Halting</strong>, <strong>Advance</strong>, and <strong>Mamul</strong> off and on; confirm Balance, Total, and invoice update live.</label>
+          <label><input type="checkbox" /> Go offline, save a record, confirm it appears under <strong>Pending records</strong> with header count incremented.</label>
+          <label><input type="checkbox" /> Go online, test single <strong>Push</strong> and <strong>Push all pending</strong> progress indicator, and verify <strong>Remove</strong> asks for confirmation without touching the sheet.</label>
+          <label><input type="checkbox" /> Test Commission Invoice View with <strong>Last 5</strong>, <strong>Last 10</strong>, <strong>Last N days</strong>, and <strong>Custom range</strong>.</label>
+          <label><input type="checkbox" /> Check mobile (360px), tablet (768px), desktop (1440px), Zoom button (+), and PDF export (unaffected by zoom, watermark visible, black text).</label>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    S.S.S.R.L Invoice Generator · Static PWA Module Specification (<code>work.html</code>)
+  </footer>
+
+  <script>
+    (function () {
+      var searchBox = document.getElementById('searchBox');
+      var modules = Array.from(document.querySelectorAll('section.module'));
+      searchBox.addEventListener('input', function () {
+        var q = searchBox.value.trim().toLowerCase();
+        modules.forEach(function (el) {
+          var hay = (el.getAttribute('data-keywords') || '') + ' ' + el.textContent.toLowerCase();
+          el.classList.toggle('hidden', q !== '' && hay.indexOf(q) === -1);
+        });
+      });
+
+      var themeBtn = document.getElementById('themeBtn');
+      themeBtn.addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        themeBtn.textContent = isDark ? 'Light mode' : 'Dark mode';
+      });
+    })();
+  </script>
+</body>
+</html>

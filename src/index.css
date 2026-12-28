@@ -42,3 +42,150 @@
     print-color-adjust: exact !important;
   }
 }
+
+/* Sync Feedback Animations (payment-success style green tick & red cross) */
+@keyframes ssrl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ssrl-stroke-circle {
+  0% {
+    stroke-dashoffset: 138;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ssrl-stroke-mark {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ssrl-pop {
+  0% {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.ssrl-spinner {
+  animation: ssrl-spin 0.8s linear infinite;
+}
+
+.ssrl-badge-pop {
+  animation: ssrl-pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+
+.ssrl-circle-draw {
+  stroke-dasharray: 138;
+  stroke-dashoffset: 138;
+  animation: ssrl-stroke-circle 0.4s ease-out forwards;
+}
+
+.ssrl-mark-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: ssrl-stroke-mark 0.28s ease-out 0.25s forwards;
+}
+
+/* Consistent typography & subtle motion (no gradients or new colours) */
+body {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  body {
+    font-size: 14px;
+  }
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid #0D9F8E;
+  outline-offset: 2px;
+}
+
+@keyframes ssrl-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ssrl-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ssrl-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ssrl-fade-enter {
+  animation: ssrl-fade-in 180ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.ssrl-sheet-enter {
+  animation: ssrl-sheet-up 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.ssrl-skeleton {
+  animation: ssrl-pulse 1.4s ease-in-out infinite;
+}
+
+/* Respect user reduced-motion preference across all animations & transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ssrl-spinner,
+  .ssrl-badge-pop,
+  .ssrl-circle-draw,
+  .ssrl-mark-draw,
+  .ssrl-fade-enter,
+  .ssrl-sheet-enter,
+  .ssrl-skeleton {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

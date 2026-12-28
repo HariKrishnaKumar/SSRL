@@ -24,7 +24,7 @@ export const ClearDraftModal: React.FC<ClearDraftModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-light-on-background/45 dark:bg-dark-background/75 z-30 flex items-center justify-center p-page-margin print:hidden"
+      className="ssrl-fade-enter fixed inset-0 bg-light-on-background/45 dark:bg-dark-background/75 z-30 flex items-center justify-center p-page-margin print:hidden"
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
@@ -36,7 +36,7 @@ export const ClearDraftModal: React.FC<ClearDraftModalProps> = ({
         data-component-variant="alert"
         aria-labelledby="clear-title"
         aria-describedby="clear-desc"
-        className="w-full max-w-sm rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-xl shadow-xl flex flex-col gap-gutter-md"
+        className="ssrl-sheet-enter w-full max-w-sm rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-gutter-xl shadow-xl flex flex-col gap-gutter-md"
       >
         <header>
           <h2
