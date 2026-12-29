@@ -74,8 +74,8 @@ export const InvoicePreviewScreen: React.FC<InvoicePreviewScreenProps> = ({
         maxWidthClass="md:max-w-3xl lg:max-w-5xl"
       />
 
-      <main className="flex-1 w-full print:max-w-none mx-auto py-gutter-lg md:py-gutter-xl print:py-0 pb-24 md:pb-gutter-xl flex flex-col gap-gutter-lg">
-        <div className="w-full md:max-w-3xl lg:max-w-4xl mx-auto px-page-margin md:px-gutter-xl flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md flex-wrap print:hidden">
+      <main className="ssrl-invoice-preview-main flex-1 w-full print:max-w-none mx-auto py-gutter-lg md:py-gutter-xl print:py-0 pb-24 md:pb-gutter-xl flex flex-col gap-gutter-lg">
+        <div className="ssrl-zoom-area w-full md:max-w-3xl lg:max-w-4xl mx-auto px-page-margin md:px-gutter-xl flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md flex-wrap print:hidden">
           <div className="flex items-center gap-gutter-sm">
             <h1
               className="font-headline text-headline-md lg:text-headline-lg text-light-on-background dark:text-dark-on-background"
@@ -111,7 +111,7 @@ export const InvoicePreviewScreen: React.FC<InvoicePreviewScreenProps> = ({
         </div>
 
         {/* Mobile Toggle Bar */}
-        <div className="w-full px-page-margin md:hidden print:hidden">
+        <div className="ssrl-zoom-area w-full px-page-margin md:hidden print:hidden">
           <section className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-gutter-md py-gutter-xs shadow-sm flex items-center justify-between gap-gutter-sm flex-wrap">
             <ToggleSwitch
               checked={draft.showTripColumn}
@@ -166,7 +166,7 @@ export const InvoicePreviewScreen: React.FC<InvoicePreviewScreenProps> = ({
         </div>
 
         {/* Tablet/Desktop Action Buttons */}
-        <div className="hidden md:flex w-full md:max-w-3xl lg:max-w-4xl mx-auto px-page-margin md:px-gutter-xl items-center justify-between gap-gutter-md print:hidden">
+        <div className="ssrl-zoom-area hidden md:flex w-full md:max-w-3xl lg:max-w-4xl mx-auto px-page-margin md:px-gutter-xl items-center justify-between gap-gutter-md print:hidden">
           <button
             type="button"
             onClick={onBack}
@@ -185,7 +185,7 @@ export const InvoicePreviewScreen: React.FC<InvoicePreviewScreenProps> = ({
       </main>
 
       {/* Mobile sticky footer */}
-      <div className="md:hidden sticky bottom-0 z-20 bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant p-page-margin print:hidden">
+      <div className="ssrl-safe-bottom md:hidden sticky bottom-0 z-20 bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant p-page-margin print:hidden">
         <button
           data-component-id="button-primary"
           data-component-type="button"

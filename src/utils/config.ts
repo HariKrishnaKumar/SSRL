@@ -1,3 +1,5 @@
+import { SHEET } from '../config/keys';
+
 export interface SsrlEntryIds {
   date: string;
   vehicle: string;
@@ -23,6 +25,8 @@ export interface SsrlConfig {
   SHEET_ID: string;
   RESPONSES_TAB: string;
   FORM_ID: string;
+  DELETE_SCRIPT_URL: string;
+  DELETE_SECRET: string;
   ENTRY_IDS: SsrlEntryIds;
 }
 
@@ -34,8 +38,10 @@ declare global {
 
 const DEFAULT_CONFIG: SsrlConfig = {
   SHEET_ID: '1qK7l5LS2wpPtAbjJ1JisSfUYIOgtO639GHSS656nfkM',
-  RESPONSES_TAB: 'Form Responses 1',
+  RESPONSES_TAB: SHEET.TAB_NAME,
   FORM_ID: '1FAIpQLSc9Dpngtu2Nrg20CzMCU2p1bHQJWRhmL59-5wA0lyWyu1rL2g',
+  DELETE_SCRIPT_URL: '',
+  DELETE_SECRET: '',
   ENTRY_IDS: {
     date: 'entry.922620585',
     vehicle: 'entry.1951382676',
@@ -64,6 +70,8 @@ export function getSsrlConfig(): SsrlConfig {
     SHEET_ID: winCfg?.SHEET_ID || DEFAULT_CONFIG.SHEET_ID,
     RESPONSES_TAB: winCfg?.RESPONSES_TAB || DEFAULT_CONFIG.RESPONSES_TAB,
     FORM_ID: winCfg?.FORM_ID || DEFAULT_CONFIG.FORM_ID,
+    DELETE_SCRIPT_URL: (winCfg?.DELETE_SCRIPT_URL ?? DEFAULT_CONFIG.DELETE_SCRIPT_URL).trim(),
+    DELETE_SECRET: (winCfg?.DELETE_SECRET ?? DEFAULT_CONFIG.DELETE_SECRET).trim(),
     ENTRY_IDS: {
       ...DEFAULT_CONFIG.ENTRY_IDS,
       ...(winCfg?.ENTRY_IDS || {}),

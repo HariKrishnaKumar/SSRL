@@ -1,4 +1,6 @@
-export type TripRecordAction = 'New' | 'Correction';
+import { ACTION } from '../config/keys';
+
+export type TripRecordAction = (typeof ACTION)[keyof typeof ACTION];
 export type SyncState = 'idle' | 'sending' | 'synced' | 'failed';
 
 export interface TripRecordPayload {
@@ -37,6 +39,44 @@ export interface SheetTripRecord extends TripRecordPayload {
   advanceNum: number;
   balanceNum: number;
   totalNum: number;
+  /** Optimistic UI sync indicator (not written to Google Sheet) */
+  optimisticStatus?: 'syncing' | 'synced' | 'failed';
+  optimisticAction?: 'save' | 'delete';
+  optimisticError?: string;
+  /** True when this record exists only in the local pending queue (not in sheet yet) */
+  isPendingOnly?: boolean;
+}
+
+export function payloadToOptimisticRecord(
+  payload: TripRecordPayload,
+  optimisticStatus: 'syncing' | 'synced' | 'failed',
+  optimisticError?: string
+): SheetTripRecord {
+  const tripAmountNum = parseMoneySafe(payload.tripAmount);
+  const haltingNum = parseMoneySafe(payload.halting);
+  const commissionNum = parseMoneySafe(payload.commission);
+  const mamulNum = parseMoneySafe(payload.mamul);
+  const advanceNum = parseMoneySafe(payload.advance);
+  const balanceNum = Math.round((tripAmountNum + haltingNum - advanceNum) * 100) / 100;
+  const totalNum =
+    payload.total && payload.total.toLowerCase() !== 'nil'
+      ? parseMoneySafe(payload.total)
+      : Math.round((balanceNum - commissionNum - mamulNum) * 100) / 100;
+  return {
+    ...payload,
+    timestampRaw: new Date().toISOString(),
+    timestampMs: Date.now() + 1000,
+    rowIndex: Number.MAX_SAFE_INTEGER - Math.floor(Math.random() * 1000),
+    tripAmountNum,
+    haltingNum,
+    commissionNum,
+    mamulNum,
+    advanceNum,
+    balanceNum,
+    totalNum,
+    optimisticStatus,
+    optimisticError,
+  };
 }
 
 export interface PendingQueueItem {

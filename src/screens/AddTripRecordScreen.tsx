@@ -9,9 +9,11 @@ import {
   TripRecordPayload,
   createEmptyTripForm,
   formToTripPayload,
+  formatVehicleNumberInput,
   generateRecordId,
   validateTripForm,
 } from '../types/tripRecord';
+import { ACTION } from '../config/keys';
 import { computeVehicleSummary, submitAndVerifyTripRecord } from '../utils/sheets';
 
 interface AddTripRecordScreenProps {
@@ -21,12 +23,18 @@ interface AddTripRecordScreenProps {
   pendingCount: number;
   onRefreshSheet: () => void;
   onSheetUpdated: (rows: SheetTripRecord[]) => void;
+  onOptimisticUpdate?: (
+    payload: TripRecordPayload,
+    status: 'syncing' | 'synced' | 'failed',
+    error?: string
+  ) => void;
   onQueueChanged: () => void;
   onOpenTheme: () => void;
   onBack: () => void;
   onOpenCommissionView: () => void;
   onOpenRecords: () => void;
   onOpenBulkEntry: () => void;
+  initialVehicle?: string;
 }
 
 export const AddTripRecordScreen: React.FC<AddTripRecordScreenProps> = ({
@@ -36,14 +44,21 @@ export const AddTripRecordScreen: React.FC<AddTripRecordScreenProps> = ({
   pendingCount,
   onRefreshSheet,
   onSheetUpdated,
+  onOptimisticUpdate,
   onQueueChanged,
   onOpenTheme,
   onBack,
   onOpenCommissionView,
   onOpenRecords,
   onOpenBulkEntry,
+  initialVehicle,
 }) => {
-  const [form, setForm] = useState<TripFormState>(() => createEmptyTripForm());
+  const [form, setForm] = useState<TripFormState>(() => {
+    const empty = createEmptyTripForm();
+    return initialVehicle
+      ? { ...empty, vehicle: formatVehicleNumberInput(initialVehicle) }
+      : empty;
+  });
   const [showErrors, setShowErrors] = useState(false);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [syncMessage, setSyncMessage] = useState('');
@@ -63,17 +78,21 @@ export const AddTripRecordScreen: React.FC<AddTripRecordScreenProps> = ({
     setSyncState('sending');
     setSyncError('');
     setSyncMessage('Sending to Google Sheet...');
+    onOptimisticUpdate?.(payload, 'syncing');
 
     const res = await submitAndVerifyTripRecord(payload, (msg) => setSyncMessage(msg));
     onQueueChanged();
     if (res.status === 'synced') {
       if (res.rows) onSheetUpdated(res.rows);
       else onRefreshSheet();
+      onOptimisticUpdate?.(payload, 'synced');
       setSyncState('synced');
       setSyncMessage(`Saved as ${payload.recordId}`);
     } else {
+      const reason = res.reason || 'Row not confirmed in sheet within 30 seconds.';
+      onOptimisticUpdate?.(payload, 'failed', reason);
       setSyncState('failed');
-      setSyncError(res.reason || 'Row not confirmed in sheet within 20 seconds.');
+      setSyncError(reason);
     }
   };
 
@@ -83,7 +102,7 @@ export const AddTripRecordScreen: React.FC<AddTripRecordScreenProps> = ({
       setShowErrors(true);
       return;
     }
-    const payload = formToTripPayload(form, generateRecordId(), 'New');
+    const payload = formToTripPayload(form, generateRecordId(), ACTION.NEW);
     await runSubmit(payload);
   };
 

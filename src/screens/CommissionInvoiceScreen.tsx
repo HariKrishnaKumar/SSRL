@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { DateInputField } from '../components/DateInputField';
+import { SkeletonTableRows } from '../components/Skeleton';
 import {
   SheetTripRecord,
   normalizeVehicleKey,
@@ -298,13 +299,25 @@ export const CommissionInvoiceScreen: React.FC<CommissionInvoiceScreenProps> = (
             <img
               src="./icons/god_watermark.png"
               alt=""
-              className="w-[60%] max-w-[60%] h-auto object-contain opacity-10"
+              width={600}
+              height={600}
+              loading="lazy"
+              decoding="async"
+              className="w-[60%] max-w-[60%] aspect-square h-auto object-contain opacity-10"
             />
           </div>
 
           <header className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-gutter-sm border-b border-light-outline-variant">
             <div className="flex items-center gap-gutter-sm">
-              <img src="./icons/ssrl_logo.webp" alt="SSRL Logo" className="h-11 w-auto object-contain shrink-0" />
+              <img
+                src="./icons/ssrl_logo.webp"
+                alt="SSRL Logo"
+                width={44}
+                height={44}
+                loading="lazy"
+                decoding="async"
+                className="h-11 w-11 aspect-square object-contain shrink-0"
+              />
               <div>
                 <h2 className="font-title text-title-md font-bold text-[#000000]">
                   SRI SHIVASHAKTHI ROADLINES
@@ -320,13 +333,8 @@ export const CommissionInvoiceScreen: React.FC<CommissionInvoiceScreenProps> = (
           </header>
 
           {sheetLoading && latestRecords.length === 0 ? (
-            <div className="relative z-10 flex flex-col gap-gutter-sm py-gutter-sm" aria-label="Loading trips">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="ssrl-skeleton h-10 w-full rounded bg-light-surface-container dark:bg-dark-surface-container"
-                />
-              ))}
+            <div className="relative z-10 py-gutter-sm">
+              <SkeletonTableRows count={4} cols={6} />
             </div>
           ) : trips.length === 0 ? (
             <div className="relative z-10 py-gutter-xl flex flex-col items-center gap-gutter-sm text-center">

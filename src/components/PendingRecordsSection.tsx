@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { PendingQueueItem, SyncState } from '../types/tripRecord';
 import { SyncFeedback } from './SyncFeedback';
+import { SkeletonCardList } from './Skeleton';
+import { SHEET } from '../config/keys';
+import { normalizeId } from '../utils/normalize';
 import { SubmitResult } from '../utils/sheets';
 
 interface PendingRecordsSectionProps {
   pendingQueue: PendingQueueItem[];
+  loading?: boolean;
   onPushItem: (
     item: PendingQueueItem,
     onStatus?: (msg: string) => void
@@ -22,6 +26,7 @@ interface RowFeedback {
 
 export const PendingRecordsSection: React.FC<PendingRecordsSectionProps> = ({
   pendingQueue,
+  loading = false,
   onPushItem,
   onRemoveItem,
   variant = 'home',
@@ -63,14 +68,14 @@ export const PendingRecordsSection: React.FC<PendingRecordsSectionProps> = ({
             vehicle: item.payload.vehicle,
             date: item.payload.date,
           },
-          ...prev.filter((r) => r.recordId !== item.payload.recordId),
+          ...prev.filter((r) => normalizeId(r.recordId) !== normalizeId(item.payload.recordId)),
         ]);
       } else {
         setRowFeedback((prev) => ({
           ...prev,
           [item.queueId]: {
             state: 'failed',
-            error: res.reason || 'Row not confirmed in Form Responses 1.',
+            error: res.reason || `Row not confirmed in ${SHEET.TAB_NAME}.`,
           },
         }));
       }
@@ -95,8 +100,8 @@ export const PendingRecordsSection: React.FC<PendingRecordsSectionProps> = ({
     }
   };
 
-  // On Home, only show when there are pending items or freshly synced feedback to display
-  if (variant === 'home' && pendingQueue.length === 0 && recentSynced.length === 0) {
+  // On Home, only show when there are pending items, loading, or freshly synced feedback to display
+  if (variant === 'home' && !loading && pendingQueue.length === 0 && recentSynced.length === 0) {
     return null;
   }
 
@@ -177,7 +182,9 @@ export const PendingRecordsSection: React.FC<PendingRecordsSectionProps> = ({
         </div>
       )}
 
-      {pendingQueue.length === 0 ? (
+      {loading && pendingQueue.length === 0 ? (
+        <SkeletonCardList count={2} compact={variant === 'settings'} />
+      ) : pendingQueue.length === 0 ? (
         variant === 'settings' ? (
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             No pending records in queue.

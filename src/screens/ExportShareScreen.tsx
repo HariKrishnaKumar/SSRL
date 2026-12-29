@@ -358,6 +358,10 @@ export const ExportShareScreen: React.FC<ExportShareScreenProps> = ({
                 <img
                   src={pngArtifact.dataUrl}
                   alt="Generated invoice thumbnail"
+                  width={64}
+                  height={80}
+                  loading="lazy"
+                  decoding="async"
                   className="w-14 h-20 lg:w-16 lg:h-20 rounded border border-light-outline-variant dark:border-dark-outline-variant object-cover object-top shrink-0 bg-light-surface"
                 />
               ) : (

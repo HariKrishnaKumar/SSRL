@@ -57,7 +57,11 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
         <img
           src="./icons/god_watermark.png"
           alt=""
-          className="w-[60%] max-w-[60%] h-auto object-contain opacity-10"
+          width={600}
+          height={600}
+          loading="lazy"
+          decoding="async"
+          className="w-[60%] max-w-[60%] aspect-square h-auto object-contain opacity-10"
         />
       </div>
 
@@ -67,9 +71,13 @@ export const InvoiceSheet: React.FC<InvoiceSheetProps> = ({
           <img
             src="./icons/ssrl_logo.webp"
             alt="SSRL Logo"
+            width={64}
+            height={64}
+            loading="lazy"
+            decoding="async"
             className={`${
-              compact ? 'h-11' : 'h-11 md:h-16 print:h-14'
-            } w-auto object-contain shrink-0 mt-0.5`}
+              compact ? 'h-11 w-11' : 'h-11 w-11 md:h-16 md:w-16 print:h-14 print:w-14'
+            } aspect-square object-contain shrink-0 mt-0.5`}
           />
           <div className="flex flex-col gap-0.5 min-w-0">
             <h2

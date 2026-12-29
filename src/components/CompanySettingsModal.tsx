@@ -8,12 +8,16 @@ import {
 } from '../types/tripRecord';
 import { SyncFeedback } from './SyncFeedback';
 import { PendingRecordsSection } from './PendingRecordsSection';
+import { ACTION, SHEET } from '../config/keys';
 import { SubmitResult, submitAndVerifyTripRecord } from '../utils/sheets';
+import { ActivityLogEntry } from '../utils/activityLog';
 
 interface CompanySettingsModalProps {
   open: boolean;
   settings: CompanySettings;
   pendingQueue: PendingQueueItem[];
+  pendingLoading?: boolean;
+  activityLog?: ActivityLogEntry[];
   onPushQueueItem: (
     item: PendingQueueItem,
     onStatus?: (msg: string) => void
@@ -28,6 +32,8 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   open,
   settings,
   pendingQueue,
+  pendingLoading = false,
+  activityLog = [],
   onPushQueueItem,
   onRemoveQueueItem,
   onTestSynced,
@@ -101,7 +107,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
       advance: 'nil',
       total: '0',
       recordId: id,
-      action: 'New',
+      action: ACTION.NEW,
     };
 
     setTestRecordId(id);
@@ -116,11 +122,11 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
     );
     if (res.status === 'synced') {
       setTestState('synced');
-      setTestMessage(`Confirmed in sheet! Record ID: ${id}`);
+      setTestMessage(`Confirmed in sheet! ${SHEET.RECORD_ID_HEADER}: ${id}`);
       onTestSynced?.();
     } else {
       setTestState('failed');
-      setTestError(`${res.reason || 'Unknown error'} (Record ID: ${id})`);
+      setTestError(`${res.reason || 'Unknown error'} (${SHEET.RECORD_ID_HEADER}: ${id})`);
     }
   };
 
@@ -272,7 +278,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
           )}
           {testRecordId && (
             <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-all">
-              Last test Record ID: {testRecordId}
+              Last test {SHEET.RECORD_ID_HEADER}: {testRecordId}
             </p>
           )}
         </section>
@@ -281,9 +287,52 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
         <PendingRecordsSection
           variant="settings"
           pendingQueue={pendingQueue}
+          loading={pendingLoading}
           onPushItem={onPushQueueItem}
           onRemoveItem={onRemoveQueueItem}
         />
+
+        {/* Collapsible local delete activity log */}
+        <details className="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <summary className="cursor-pointer font-title text-title-md text-light-on-surface dark:text-dark-on-surface select-none">
+            Activity log ({activityLog.length})
+          </summary>
+          {activityLog.length === 0 ? (
+            <p className="mt-gutter-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              No delete activity recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-gutter-sm flex flex-col gap-gutter-xs max-h-48 overflow-y-auto">
+              {activityLog.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-sm py-gutter-xs flex flex-col gap-0.5 text-[12px]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-light-on-surface dark:text-dark-on-surface break-all">
+                      {entry.recordId}
+                    </span>
+                    <span
+                      className={
+                        entry.ok
+                          ? 'text-success font-label shrink-0'
+                          : 'text-error font-label shrink-0'
+                      }
+                    >
+                      {entry.ok ? 'OK' : 'Failed'}
+                    </span>
+                  </div>
+                  <span className="font-body text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {entry.result}
+                  </span>
+                  <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                    {new Date(entry.timestamp).toLocaleString('en-IN')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
       </div>
     </div>
   );

@@ -220,7 +220,9 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
               <img
                 src={draft.sourceImageDataUrl}
                 alt="Handwritten invoice source image"
-                className="w-full rounded-md object-cover"
+                loading="lazy"
+                decoding="async"
+                className="w-full aspect-[3/4] rounded-md object-contain bg-light-surface-container dark:bg-dark-surface-container"
               />
             </section>
           )}
@@ -1032,7 +1034,9 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
                 <img
                   src={draft.sourceImageDataUrl}
                   alt="Handwritten invoice source image"
-                  className="w-full max-h-64 rounded-md object-contain bg-light-surface-container dark:bg-dark-surface-container"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full max-h-64 aspect-[4/3] rounded-md object-contain bg-light-surface-container dark:bg-dark-surface-container"
                 />
               </section>
             )}
@@ -1048,7 +1052,7 @@ export const VerifyEditScreen: React.FC<VerifyEditScreenProps> = ({
       </main>
 
       {/* Mobile & Tablet sticky bottom bar with Total and Continue button */}
-      <div className="lg:hidden sticky bottom-0 z-20 bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div className="ssrl-safe-bottom lg:hidden sticky bottom-0 z-20 bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-gutter-xl pt-gutter-md flex items-center justify-between gap-gutter-md">
         <div className="flex flex-col shrink-0">
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Total

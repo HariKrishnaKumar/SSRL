@@ -6,6 +6,8 @@ import {
   normalizeVehicleKey,
   parseMoneySafe,
 } from '../types/tripRecord';
+import { ACTION, FIELD, SHEET } from '../config/keys';
+import { normalizeId } from './normalize';
 import { getFormResponseUrl, getSheetCsvUrl, getSsrlConfig } from './config';
 
 const LS_CACHE_KEY = 'ssrl_trip_records_cache_v1';
@@ -118,27 +120,53 @@ const FIELD_KEYS = [
 
 type MappedFieldKey = (typeof FIELD_KEYS)[number];
 
+function normHeaderKey(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const EXACT_HEADER_MAP: Record<string, MappedFieldKey> = {
+  [normHeaderKey(FIELD.DATE)]: 'date',
+  [normHeaderKey(FIELD.VEHICLE)]: 'vehicle',
+  [normHeaderKey(FIELD.PARTY)]: 'party',
+  [normHeaderKey(FIELD.OWNER_NAME)]: 'ownerName',
+  [normHeaderKey(FIELD.OWNER_NUMBER)]: 'ownerNumber',
+  [normHeaderKey(FIELD.DRIVER_NAME)]: 'driverName',
+  [normHeaderKey(FIELD.DRIVER_NUMBER)]: 'driverNumber',
+  [normHeaderKey(FIELD.TOTAL_WEIGHT)]: 'totalWeight',
+  [normHeaderKey(FIELD.TOTAL_WEIGHT_PER_TON)]: 'totalWeightPerTon',
+  [normHeaderKey(FIELD.TO)]: 'to',
+  [normHeaderKey(FIELD.TRIP_AMOUNT)]: 'tripAmount',
+  [normHeaderKey(FIELD.HALTING)]: 'halting',
+  [normHeaderKey(FIELD.COMMISSION)]: 'commission',
+  [normHeaderKey(FIELD.MAMUL)]: 'mamul',
+  [normHeaderKey(FIELD.ADVANCE)]: 'advance',
+  [normHeaderKey(FIELD.TOTAL)]: 'total',
+  [normHeaderKey(SHEET.RECORD_ID_HEADER)]: 'recordId',
+  [normHeaderKey(SHEET.ACTION_HEADER)]: 'action',
+};
+
 function matchHeaderToField(header: string): MappedFieldKey | null {
-  const h = header.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const h = normHeaderKey(header);
   if (!h || h.includes('timestamp')) return null;
-  if (h === 'date' || h === 'tripdate') return 'date';
-  if (h.includes('vehicle') || h.includes('lorry')) return 'vehicle';
-  if (h.includes('party')) return 'party';
-  if (h.includes('ownername') || h === 'owner') return 'ownerName';
-  if (h.includes('ownernumber') || h.includes('ownermobile') || h.includes('ownerphone')) return 'ownerNumber';
-  if (h.includes('drivername') || h === 'driver') return 'driverName';
-  if (h.includes('drivernumber') || h.includes('drivermobile') || h.includes('driverphone')) return 'driverNumber';
-  if (h.includes('perton') || h.includes('weightperton')) return 'totalWeightPerTon';
-  if (h.includes('totalweight') || h === 'weight') return 'totalWeight';
-  if (h === 'to' || h === 'destination' || h === 'tolocation') return 'to';
-  if (h.includes('tripamount') || h.includes('hire')) return 'tripAmount';
-  if (h.includes('halting')) return 'halting';
-  if (h.includes('commission')) return 'commission';
-  if (h.includes('mamul')) return 'mamul';
-  if (h.includes('advance')) return 'advance';
-  if (h === 'total' || h === 'grandtotal' || h === 'totalrs') return 'total';
-  if (h.includes('recordid') || h === 'record') return 'recordId';
-  if (h.includes('action')) return 'action';
+  if (EXACT_HEADER_MAP[h]) return EXACT_HEADER_MAP[h];
+  if (h.includes(normHeaderKey(FIELD.TOTAL_WEIGHT_PER_TON)) || h.includes('perton')) return 'totalWeightPerTon';
+  if (h.includes(normHeaderKey(FIELD.TOTAL_WEIGHT)) || h === 'weight') return 'totalWeight';
+  if (h.includes(normHeaderKey(SHEET.RECORD_ID_HEADER))) return 'recordId';
+  if (h.includes(normHeaderKey(SHEET.ACTION_HEADER))) return 'action';
+  if (h.includes(normHeaderKey(FIELD.VEHICLE)) || h.includes('lorry')) return 'vehicle';
+  if (h.includes(normHeaderKey(FIELD.PARTY))) return 'party';
+  if (h.includes(normHeaderKey(FIELD.OWNER_NAME)) || h === 'owner') return 'ownerName';
+  if (h.includes(normHeaderKey(FIELD.OWNER_NUMBER)) || h.includes('ownermobile') || h.includes('ownerphone')) return 'ownerNumber';
+  if (h.includes(normHeaderKey(FIELD.DRIVER_NAME)) || h === 'driver') return 'driverName';
+  if (h.includes(normHeaderKey(FIELD.DRIVER_NUMBER)) || h.includes('drivermobile') || h.includes('driverphone')) return 'driverNumber';
+  if (h === 'tripdate') return 'date';
+  if (h === 'destination' || h === 'tolocation') return 'to';
+  if (h.includes(normHeaderKey(FIELD.TRIP_AMOUNT)) || h.includes('hire')) return 'tripAmount';
+  if (h.includes(normHeaderKey(FIELD.HALTING))) return 'halting';
+  if (h.includes(normHeaderKey(FIELD.COMMISSION))) return 'commission';
+  if (h.includes(normHeaderKey(FIELD.MAMUL))) return 'mamul';
+  if (h.includes(normHeaderKey(FIELD.ADVANCE))) return 'advance';
+  if (h === 'grandtotal' || h === 'totalrs') return 'total';
   return null;
 }
 
@@ -170,9 +198,13 @@ export function mapCsvRowsToRecords(rows: string[][]): SheetTripRecord[] {
     const timestampRaw = (r[0] ?? '').trim();
     const recordId =
       getCol(r, 'recordId', 17) || `LEGACY-${i}-${timestampRaw.replace(/\D/g, '').slice(-6)}`;
-    const rawAction = getCol(r, 'action', 18);
+    const rawAction = getCol(r, 'action', 18).trim().toLowerCase();
     const action: TripRecordAction =
-      rawAction.toLowerCase() === 'correction' ? 'Correction' : 'New';
+      rawAction === ACTION.CORRECTION.toLowerCase()
+        ? ACTION.CORRECTION
+        : rawAction === ACTION.DELETED.toLowerCase()
+        ? ACTION.DELETED
+        : ACTION.NEW;
 
     const tripAmount = getCol(r, 'tripAmount', 11);
     const halting = getCol(r, 'halting', 12);
@@ -231,22 +263,25 @@ export function mapCsvRowsToRecords(rows: string[][]): SheetTripRecord[] {
 export function getLatestRecords(allRows: SheetTripRecord[]): SheetTripRecord[] {
   const map = new Map<string, SheetTripRecord>();
   for (const r of allRows) {
-    const prev = map.get(r.recordId);
+    const key = normalizeId(r.recordId);
+    const prev = map.get(key);
     if (!prev) {
-      map.set(r.recordId, r);
+      map.set(key, r);
       continue;
     }
     if (
       r.timestampMs > prev.timestampMs ||
       (r.timestampMs === prev.timestampMs && r.rowIndex >= prev.rowIndex)
     ) {
-      map.set(r.recordId, r);
+      map.set(key, r);
     }
   }
-  return Array.from(map.values()).sort((a, b) => {
-    if (b.timestampMs !== a.timestampMs) return b.timestampMs - a.timestampMs;
-    return b.rowIndex - a.rowIndex;
-  });
+  return Array.from(map.values())
+    .filter((r) => r.action !== ACTION.DELETED)
+    .sort((a, b) => {
+      if (b.timestampMs !== a.timestampMs) return b.timestampMs - a.timestampMs;
+      return b.rowIndex - a.rowIndex;
+    });
 }
 
 export function loadCachedSheetRows(): { rows: SheetTripRecord[]; updatedAt: string | null } {
@@ -343,14 +378,14 @@ export function enqueuePendingRecord(
   status: 'pending' | 'failed' = 'failed'
 ): PendingQueueItem[] {
   const current = loadOfflineQueue();
-  // Deduplicate by exact recordId + action
-  const targetId = payload.recordId.trim();
+  // Deduplicate by normalized recordId + action
+  const targetId = normalizeId(payload.recordId);
   const filtered = current.filter(
     (item) =>
-      !(item.payload.recordId.trim() === targetId && item.payload.action === payload.action)
+      !(normalizeId(item.payload.recordId) === targetId && item.payload.action === payload.action)
   );
   const existing = current.find(
-    (item) => item.payload.recordId.trim() === targetId && item.payload.action === payload.action
+    (item) => normalizeId(item.payload.recordId) === targetId && item.payload.action === payload.action
   );
   const next: PendingQueueItem[] = [
     ...filtered,
@@ -371,11 +406,11 @@ export function removePendingByRecord(
   recordId: string,
   action?: TripRecordAction
 ): PendingQueueItem[] {
-  const targetId = recordId.trim();
+  const targetId = normalizeId(recordId);
   const current = loadOfflineQueue();
   const next = current.filter(
     (item) =>
-      !(item.payload.recordId.trim() === targetId && (!action || item.payload.action === action))
+      !(normalizeId(item.payload.recordId) === targetId && (!action || item.payload.action === action))
   );
   saveOfflineQueue(next);
   return next;
@@ -459,7 +494,7 @@ export async function submitAndVerifyTripRecord(
   onStatus?: (msg: string) => void,
   options: SubmitOptions = {}
 ): Promise<SubmitResult> {
-  const targetId = payload.recordId.trim();
+  const targetId = normalizeId(payload.recordId);
   const normalizedPayload: TripRecordPayload = { ...payload, recordId: targetId };
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -470,11 +505,11 @@ export async function submitAndVerifyTripRecord(
     return { status: 'failed', reason, recordId: targetId };
   }
 
-  // Snapshot how many rows already match this exact Record ID (case-sensitive, trimmed)
+  // Snapshot how many rows already match this normalized Record ID
   let priorCount = 0;
   try {
     const before = await fetchSheetRows(true);
-    priorCount = before.filter((r) => (r.recordId || '').trim() === targetId).length;
+    priorCount = before.filter((r) => normalizeId(r.recordId) === targetId).length;
   } catch {
     // Proceed even if initial snapshot failed; confirmation read will surface "Could not read sheet" if reads keep failing
   }
@@ -513,9 +548,9 @@ export async function submitAndVerifyTripRecord(
       const rows = await fetchSheetRows(true);
       lastReadFailed = false;
       lastReadError = '';
-      const matches = rows.filter((r) => (r.recordId || '').trim() === targetId);
+      const matches = rows.filter((r) => normalizeId(r.recordId) === targetId);
       const confirmed =
-        normalizedPayload.action === 'Correction'
+        normalizedPayload.action === ACTION.CORRECTION
           ? matches.length > priorCount
           : matches.length > 0;
 
@@ -534,9 +569,97 @@ export async function submitAndVerifyTripRecord(
 
   const reason = lastReadFailed
     ? `Could not read sheet (${lastReadError})`
-    : 'Row did not appear in Form Responses 1 within 30 seconds.';
+    : `Row did not appear in ${SHEET.TAB_NAME} within 30 seconds.`;
   if (!options.skipQueue) {
     enqueuePendingRecord(normalizedPayload, reason, 'failed');
   }
   return { status: 'failed', reason, recordId: targetId };
+}
+
+/* ── Google Apps Script Delete Record (POST JSON { secret, recordId }) ─── */
+
+export interface DeleteResult {
+  ok: boolean;
+  removed?: number;
+  reason?: string;
+}
+
+const DELETE_TIMEOUT_MS = 20000;
+
+export async function deleteRecordFromSheet(recordId: string): Promise<DeleteResult> {
+  const targetId = normalizeId(recordId);
+  if (!targetId) {
+    return { ok: false, reason: `Missing ${SHEET.RECORD_ID_HEADER}.` };
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ok: false, reason: 'No internet connection.' };
+  }
+
+  const { DELETE_SCRIPT_URL, DELETE_SECRET } = getSsrlConfig();
+  if (!DELETE_SCRIPT_URL) {
+    return { ok: false, reason: 'DELETE_SCRIPT_URL is not configured in config.js.' };
+  }
+  if (!DELETE_SECRET) {
+    return { ok: false, reason: 'DELETE_SECRET is not configured in config.js.' };
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), DELETE_TIMEOUT_MS);
+
+  try {
+    // Use text/plain so the browser skips the CORS OPTIONS preflight (Google Apps Script
+    // web apps do not reply to OPTIONS); Apps Script still parses JSON via e.postData.contents.
+    const res = await fetch(DELETE_SCRIPT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({
+        secret: DELETE_SECRET,
+        recordId: targetId,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      return { ok: false, reason: `Delete script returned HTTP ${res.status}.` };
+    }
+
+    const rawText = await res.text();
+    let data: { ok?: boolean; removed?: number; error?: string; message?: string } | null = null;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return { ok: false, reason: 'Delete script returned an invalid JSON reply.' };
+    }
+
+    if (data && data.ok === true) {
+      const removed = Number.isFinite(Number(data.removed)) ? Number(data.removed) : 0;
+      return { ok: true, removed };
+    }
+
+    return {
+      ok: false,
+      reason: data?.error || data?.message || 'Delete script rejected the request.',
+    };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return { ok: false, reason: 'Delete request timed out after 20 seconds.' };
+    }
+    const msg = err instanceof Error ? err.message : 'Network or CORS error.';
+    return { ok: false, reason: `Could not reach delete script (${msg}).` };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function removeRowsByRecordId(
+  rows: SheetTripRecord[],
+  recordId: string
+): SheetTripRecord[] {
+  const targetId = normalizeId(recordId);
+  const next = rows.filter((r) => normalizeId(r.recordId) !== targetId);
+  saveCachedSheetRows(next);
+  return next;
 }

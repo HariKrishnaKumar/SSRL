@@ -12,12 +12,18 @@ import {
   generateRecordId,
   validateTripForm,
 } from '../types/tripRecord';
+import { ACTION } from '../config/keys';
 import { submitAndVerifyTripRecord } from '../utils/sheets';
 
 interface BulkEntryScreenProps {
   resolvedTheme: 'light' | 'dark';
   pendingCount: number;
   onSheetUpdated: (rows: SheetTripRecord[]) => void;
+  onOptimisticUpdate?: (
+    payload: TripRecordPayload,
+    status: 'syncing' | 'synced' | 'failed',
+    error?: string
+  ) => void;
   onQueueChanged: () => void;
   onOpenTheme: () => void;
   onBack: () => void;
@@ -36,6 +42,7 @@ export const BulkEntryScreen: React.FC<BulkEntryScreenProps> = ({
   resolvedTheme,
   pendingCount,
   onSheetUpdated,
+  onOptimisticUpdate,
   onQueueChanged,
   onOpenTheme,
   onBack,
@@ -68,11 +75,12 @@ export const BulkEntryScreen: React.FC<BulkEntryScreenProps> = ({
   };
 
   const submitOneRow = async (row: TripFormState, existingPayload?: TripRecordPayload) => {
-    const payload = existingPayload || formToTripPayload(row, generateRecordId(), 'New');
+    const payload = existingPayload || formToTripPayload(row, generateRecordId(), ACTION.NEW);
     setStatuses((prev) => ({
       ...prev,
       [row.id]: { state: 'sending', message: 'Sending...', payload },
     }));
+    onOptimisticUpdate?.(payload, 'syncing');
     const res = await submitAndVerifyTripRecord(payload, (msg) =>
       setStatuses((prev) => ({
         ...prev,
@@ -82,16 +90,19 @@ export const BulkEntryScreen: React.FC<BulkEntryScreenProps> = ({
     onQueueChanged();
     if (res.status === 'synced') {
       if (res.rows) onSheetUpdated(res.rows);
+      onOptimisticUpdate?.(payload, 'synced');
       setStatuses((prev) => ({
         ...prev,
         [row.id]: { state: 'synced', message: `Saved (${payload.recordId})`, payload },
       }));
     } else {
+      const reason = res.reason || 'Could not confirm row in sheet.';
+      onOptimisticUpdate?.(payload, 'failed', reason);
       setStatuses((prev) => ({
         ...prev,
         [row.id]: {
           state: 'failed',
-          error: res.reason || 'Could not confirm row in sheet.',
+          error: reason,
           payload,
         },
       }));
@@ -204,7 +215,7 @@ export const BulkEntryScreen: React.FC<BulkEntryScreenProps> = ({
           })}
         </div>
 
-        <div className="sticky bottom-0 z-20 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur p-gutter-md shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-md">
+        <div className="ssrl-safe-bottom sticky bottom-0 z-20 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur p-gutter-md shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-md">
           <button
             type="button"
             onClick={addRow}

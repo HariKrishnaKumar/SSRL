@@ -20,6 +20,7 @@ import {
   sheetRecordToForm,
   validateTripForm,
 } from '../types/tripRecord';
+import { ACTION, SHEET } from '../config/keys';
 import { submitAndVerifyTripRecord } from '../utils/sheets';
 
 interface RecordInvoiceScreenProps {
@@ -31,6 +32,12 @@ interface RecordInvoiceScreenProps {
   onBackToRecords: () => void;
   onGoHome: () => void;
   onSheetUpdated: (rows: SheetTripRecord[]) => void;
+  onSavedReturnToRecords?: (recordId: string) => void;
+  onOptimisticUpdate?: (
+    payload: TripRecordPayload,
+    status: 'syncing' | 'synced' | 'failed',
+    error?: string
+  ) => void;
   onQueueChanged: () => void;
 }
 
@@ -90,6 +97,8 @@ export const RecordInvoiceScreen: React.FC<RecordInvoiceScreenProps> = ({
   onBackToRecords,
   onGoHome,
   onSheetUpdated,
+  onSavedReturnToRecords,
+  onOptimisticUpdate,
   onQueueChanged,
 }) => {
   const [savedBaseline, setSavedBaseline] = useState<{
@@ -217,12 +226,14 @@ export const RecordInvoiceScreen: React.FC<RecordInvoiceScreenProps> = ({
     setSyncState('sending');
     setSyncMsg('Saving correction row...');
     setSyncErr('');
+    onOptimisticUpdate?.(payload, 'syncing');
 
     const res = await submitAndVerifyTripRecord(payload, (msg) => setSyncMsg(msg));
     onQueueChanged();
 
     if (res.status === 'synced') {
       if (res.rows) onSheetUpdated(res.rows);
+      onOptimisticUpdate?.(payload, 'synced');
       const nextInvNo = computeRecordInvoiceNumber(payload.vehicle, payload.date);
       setSavedBaseline({
         vehicle: payload.vehicle,
@@ -231,11 +242,14 @@ export const RecordInvoiceScreen: React.FC<RecordInvoiceScreenProps> = ({
         sig: formSignature(form),
       });
       setSyncState('synced');
-      setSyncMsg(`Correction saved (${payload.recordId})`);
+      setSyncMsg(`${ACTION.CORRECTION} saved (${payload.recordId})`);
       setHasPrintedOrSaved(true);
+      onSavedReturnToRecords?.(payload.recordId);
     } else {
+      const reason = res.reason || `${ACTION.CORRECTION} row not confirmed in ${SHEET.TAB_NAME}.`;
+      onOptimisticUpdate?.(payload, 'failed', reason);
       setSyncState('failed');
-      setSyncErr(res.reason || 'Correction row not confirmed in Form Responses 1.');
+      setSyncErr(reason);
     }
   };
 
@@ -245,7 +259,7 @@ export const RecordInvoiceScreen: React.FC<RecordInvoiceScreenProps> = ({
       setShowErrors(true);
       return;
     }
-    const payload = formToTripPayload(form, record.recordId, 'Correction');
+    const payload = formToTripPayload(form, record.recordId, ACTION.CORRECTION);
     await submitCorrection(payload);
   };
 
@@ -283,7 +297,7 @@ export const RecordInvoiceScreen: React.FC<RecordInvoiceScreenProps> = ({
               Record invoice
             </h1>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Record ID: <span className="font-mono">{record.recordId}</span> · Invoice No:{' '}
+              {SHEET.RECORD_ID_HEADER}: <span className="font-mono">{record.recordId}</span> · Invoice No:{' '}
               <span className="font-mono font-semibold">{savedBaseline.invoiceNumber}</span>
               {isDirty ? ' · Unsaved edits' : ''}
             </p>

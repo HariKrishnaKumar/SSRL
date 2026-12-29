@@ -2,7 +2,7 @@
 <html lang="en" class="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0D9F8E" />
   <meta name="description" content="Single-operator transport invoicing PWA — works offline." />
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -24,6 +24,24 @@
         document.documentElement.classList.remove('light', 'dark');
         document.documentElement.classList.add(resolved);
       } catch (e) {}
+      try {
+        var zRaw = localStorage.getItem('ssrl_app_zoom');
+        var zNum = zRaw ? Math.round(Number(zRaw) / 10) * 10 : 100;
+        if (!isFinite(zNum)) zNum = 100;
+        if (zNum < 90) zNum = 90;
+        if (zNum > 150) zNum = 150;
+        document.documentElement.style.setProperty('--ssrl-app-zoom', String(zNum / 100));
+        document.documentElement.dataset.appZoom = String(zNum);
+      } catch (e) {
+        document.documentElement.style.setProperty('--ssrl-app-zoom', '1');
+      }
+      try {
+        var accent = localStorage.getItem('ssrl_accent_theme') || 'teal';
+        if (['teal', 'ocean', 'indigo', 'forest'].indexOf(accent) === -1) accent = 'teal';
+        document.documentElement.dataset.accent = accent;
+      } catch (e) {
+        document.documentElement.dataset.accent = 'teal';
+      }
     })();
   </script>
 </head>

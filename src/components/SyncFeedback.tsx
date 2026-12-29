@@ -3,17 +3,21 @@ import { SyncState } from '../types/tripRecord';
 
 interface SyncFeedbackProps {
   state: SyncState;
+  title?: string;
   statusMessage?: string;
   errorReason?: string;
   onRetry?: () => void;
+  onDismiss?: () => void;
   compact?: boolean;
 }
 
 export const SyncFeedback: React.FC<SyncFeedbackProps> = ({
   state,
+  title,
   statusMessage,
   errorReason,
   onRetry,
+  onDismiss,
   compact = false,
 }) => {
   if (state === 'idle') return null;
@@ -102,7 +106,7 @@ export const SyncFeedback: React.FC<SyncFeedbackProps> = ({
         </svg>
         <div className="flex flex-col min-w-0">
           <span className="font-label text-label-md font-semibold text-light-on-success-container dark:text-dark-on-success-container">
-            Synced
+            {title || 'Synced'}
           </span>
           {!compact && (
             <span className="font-body text-body-sm text-light-on-success-container/90 dark:text-dark-on-success-container/90">
@@ -110,6 +114,16 @@ export const SyncFeedback: React.FC<SyncFeedbackProps> = ({
             </span>
           )}
         </div>
+        {onDismiss && (
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={onDismiss}
+            className="ml-auto min-h-[32px] min-w-[32px] rounded inline-flex items-center justify-center text-light-on-success-container dark:text-dark-on-success-container hover:bg-black/5"
+          >
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        )}
       </div>
     );
   }
@@ -148,22 +162,34 @@ export const SyncFeedback: React.FC<SyncFeedbackProps> = ({
         </svg>
         <div className="flex flex-col min-w-0">
           <span className="font-label text-label-md font-semibold text-light-on-error-container dark:text-dark-on-error-container">
-            Failed
+            {title || 'Failed'}
           </span>
           <span className="font-body text-body-sm text-light-on-error-container dark:text-dark-on-error-container break-words">
             {errorReason || 'Could not confirm row in sheet. Saved to offline queue.'}
           </span>
         </div>
       </div>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="min-h-[36px] px-gutter-md rounded bg-error text-on-error font-label text-label-md shrink-0 hover:opacity-90"
-        >
-          Retry
-        </button>
-      )}
+      <div className="flex items-center gap-gutter-xs shrink-0">
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="min-h-[36px] px-gutter-md rounded bg-error text-on-error font-label text-label-md shrink-0 hover:opacity-90"
+          >
+            Retry
+          </button>
+        )}
+        {onDismiss && (
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={onDismiss}
+            className="min-h-[32px] min-w-[32px] rounded inline-flex items-center justify-center text-light-on-error-container dark:text-dark-on-error-container hover:bg-black/5"
+          >
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 };

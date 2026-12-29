@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppZoom } from '../context/AppZoomContext';
 
 interface AppHeaderProps {
   /** 0 = Home (no back arrow, no step bar), 1..4 = workflow step */
@@ -13,6 +14,8 @@ interface AppHeaderProps {
   onOpenCommission?: () => void;
   onNavigateStep?: (step: 1 | 2 | 3 | 4) => void;
   backLabel?: string;
+  /** Optional extra control placed at the far right end of the header (used by Home profile button) */
+  rightSlot?: React.ReactNode;
   /** Matches Stitch desktop/tablet container widths per screen */
   maxWidthClass?: string;
 }
@@ -36,9 +39,51 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenCommission,
   onNavigateStep,
   backLabel = 'Back',
+  rightSlot,
   maxWidthClass = 'md:max-w-3xl lg:max-w-6xl',
 }) => {
   const themeIcon = resolvedTheme === 'dark' ? 'dark_mode' : 'light_mode';
+  const { appZoom, canZoomIn, canZoomOut, zoomIn, zoomOut, resetZoom } = useAppZoom();
+
+  const renderAppZoomControl = (compactMobile = false) => (
+    <div
+      role="group"
+      aria-label="App text and layout zoom"
+      className={`inline-flex items-center rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container shrink-0 ${
+        compactMobile ? '' : 'hidden md:inline-flex'
+      }`}
+    >
+      <button
+        type="button"
+        aria-label="Zoom out"
+        title="Zoom out (−10%)"
+        disabled={!canZoomOut}
+        onClick={zoomOut}
+        className="min-h-[44px] min-w-[44px] rounded-l inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high disabled:opacity-40 disabled:cursor-not-allowed font-title text-[18px] leading-none"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        aria-label="Reset zoom"
+        title={`Reset zoom to 100% (currently ${appZoom}%)`}
+        onClick={resetZoom}
+        className="min-h-[44px] min-w-[48px] px-1.5 border-x border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center font-label text-[12px] font-semibold tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high"
+      >
+        {appZoom}%
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        title="Zoom in (+10%)"
+        disabled={!canZoomIn}
+        onClick={zoomIn}
+        className="min-h-[44px] min-w-[44px] rounded-r inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high disabled:opacity-40 disabled:cursor-not-allowed font-title text-[18px] leading-none"
+      >
+        +
+      </button>
+    </div>
+  );
 
   const renderRecordsNavBtn = () =>
     onOpenRecords ? (
@@ -78,50 +123,61 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
   if (activeStep === 0) {
     return (
-      <header className="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant print:hidden">
+      <header className="ssrl-app-header sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant print:hidden">
         <div
-          className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-sm md:py-gutter-md flex items-center justify-between gap-2 ${maxWidthClass}`}
+          className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xs md:py-gutter-sm flex flex-col gap-1 ${maxWidthClass}`}
         >
-          <div className="flex items-center gap-gutter-xs md:gap-gutter-sm min-w-0">
-            {onBack && (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-gutter-xs md:gap-gutter-sm min-w-0">
+              {onBack && (
+                <button
+                  data-component-id="button-icon"
+                  data-component-type="button"
+                  data-component-variant="icon"
+                  type="button"
+                  aria-label={backLabel}
+                  onClick={onBack}
+                  className="min-h-[44px] min-w-[44px] -ml-1 rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0"
+                >
+                  <span className="material-symbols-outlined text-[22px]">arrow_back</span>
+                </button>
+              )}
+              <img
+                src="./icons/ssrl_logo.webp"
+                alt="S.S.S.R.L"
+                className="w-8 h-8 md:w-10 md:h-10 object-contain shrink-0"
+              />
+              <span
+                className="font-title text-[13px] md:text-title-md leading-tight text-light-on-surface dark:text-dark-on-surface truncate"
+                data-design-text-token="title-md"
+              >
+                S.S.S.R.L Invoice Generator
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {renderRecordsNavBtn()}
+              {renderCommissionNavBtn()}
               <button
                 data-component-id="button-icon"
                 data-component-type="button"
                 data-component-variant="icon"
                 type="button"
-                aria-label={backLabel}
-                onClick={onBack}
-                className="min-h-[40px] min-w-[40px] -ml-1 rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0"
+                aria-label="Theme menu"
+                onClick={onOpenTheme}
+                className="min-h-[44px] min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0"
               >
-                <span className="material-symbols-outlined text-[22px]">arrow_back</span>
+                <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
               </button>
-            )}
-            <img
-              src="./icons/ssrl_logo.webp"
-              alt="S.S.S.R.L"
-              className="w-8 h-8 md:w-10 md:h-10 object-contain shrink-0"
-            />
-            <span
-              className="font-title text-[13px] md:text-title-md leading-tight text-light-on-surface dark:text-dark-on-surface truncate"
-              data-design-text-token="title-md"
-            >
-              S.S.S.R.L Invoice Generator
-            </span>
+              {renderAppZoomControl(false)}
+              {rightSlot}
+            </div>
           </div>
-          <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
-            {renderRecordsNavBtn()}
-            {renderCommissionNavBtn()}
-            <button
-              data-component-id="button-icon"
-              data-component-type="button"
-              data-component-variant="icon"
-              type="button"
-              aria-label="Theme menu"
-              onClick={onOpenTheme}
-              className="min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] rounded inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0"
-            >
-              <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
-            </button>
+
+          <div className="md:hidden flex items-center justify-between pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <span className="font-label text-[11px] uppercase tracking-[0.06em] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              App zoom
+            </span>
+            {renderAppZoomControl(true)}
           </div>
         </div>
       </header>
@@ -170,7 +226,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   );
 
   return (
-    <header className="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant print:hidden">
+    <header className="ssrl-app-header sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant print:hidden">
       <div
         className={`w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-sm ${maxWidthClass}`}
       >
@@ -202,11 +258,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             </span>
           </div>
 
-          <div className="hidden md:flex items-center justify-center shrink-0">
-            {renderStepNav('gap-gutter-sm lg:gap-gutter-md')}
+          <div className="hidden lg:flex items-center justify-center shrink-0">
+            {renderStepNav('gap-gutter-sm')}
           </div>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               data-component-id="button-icon"
               data-component-type="button"
@@ -218,6 +274,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             >
               <span className="material-symbols-outlined text-[22px]">{themeIcon}</span>
             </button>
+            {renderAppZoomControl(false)}
             {onZoomIn && (
               <button
                 data-component-id="button-icon"
@@ -235,8 +292,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </div>
         </div>
 
-        <div className="md:hidden">
-          {renderStepNav('pt-gutter-sm pb-gutter-xs gap-gutter-xs')}
+        <div className="hidden md:flex lg:hidden pt-1 justify-center">
+          {renderStepNav('gap-gutter-sm')}
+        </div>
+
+        <div className="md:hidden flex flex-col gap-1 pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+          {renderStepNav('py-0.5 gap-gutter-xs')}
+          <div className="flex items-center justify-between">
+            <span className="font-label text-[11px] uppercase tracking-[0.06em] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              App zoom
+            </span>
+            {renderAppZoomControl(true)}
+          </div>
         </div>
       </div>
     </header>
